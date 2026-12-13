@@ -1,0 +1,131 @@
+// Input: Web MIDI (AKAI MPK Mini) plus a computer-keyboard fallback.
+// MPK Mini defaults: keys on MIDI channel 1, pads on channel 10 (notes 36-43, Bank A).
+(function () {
+  const KH = (window.KH = window.KH || {});
+
+  const KEYMAP = {
+    a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67, y: 68, h: 69, u: 70, j: 71,
+    k: 72, o: 73, l: 74, p: 75, ';': 76, "'": 77,
+  };
+
+  const I = {
+    listeners: new Set(),
+    held: new Map(),
+    access: null,
+    status: 'idle', // idle | unsupported | denied | nodevice | connected
+    devices: [],
+    selectedId: 'all',
+    pcOctave: 0, // computer keyboard octave shift
+    sound: true,
+
+    on(fn) {
+      this.listeners.add(fn);
+      return () => this.listeners.delete(fn);
+    },
+    emit(ev) {
+      for (const fn of [...this.listeners]) {
+        try {
+          fn(ev);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    },
+
+    async initMIDI() {
+      if (this.access) return;
+      if (!navigator.requestMIDIAccess) {
+        this.status = 'unsupported';
+        this.emit({ type: 'devices' });
+        return;
+      }
+      try {
+        this.access = await navigator.requestMIDIAccess({ sysex: false });
+        this.access.onstatechange = () => this.refresh();
+        this.refresh();
+      } catch (e) {
+        console.warn('MIDI access failed', e);
+        this.status = 'denied';
+        this.emit({ type: 'devices' });
+      }
+    },
+
+    refresh() {
+      if (!this.access) return;
+      this.devices = [...this.access.inputs.values()].filter((d) => d.state !== 'disconnected');
+      this.devices.forEach((inp) => {
+        inp.onmidimessage = (e) => this.onMessage(inp, e);
+      });
+      this.status = this.devices.length ? 'connected' : 'nodevice';
+      this.emit({ type: 'devices' });
+    },
+
+    deviceLabel() {
+      if (this.status === 'connected') {
+        const d = this.devices.find((x) => x.id === this.selectedId) || this.devices[0];
+        const akai = this.devices.find((x) => /mpk/i.test(x.name));
+        return (this.selectedId === 'all' && akai ? akai : d).name;
+      }
+      return null;
+    },
+
+    onMessage(inp, e) {
+      if (this.selectedId !== 'all' && inp.id !== this.selectedId) return;
+      const [st, d1, d2] = e.data;
+      const cmd = st & 0xf0;
+      const ch = st & 0x0f;
+      if (cmd === 0x90 && d2 > 0) {
+        if (ch === 9) this.emit({ type: 'pad', pad: d1 - 36, note: d1, vel: d2 });
+        else this.noteOn(d1, d2);
+      } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
+        if (ch !== 9) this.noteOff(d1);
+      } else if (cmd === 0xb0) {
+        this.emit({ type: 'cc', cc: d1, value: d2 });
+      }
+    },
+
+    noteOn(m, vel = 100) {
+      this.held.set(m, vel);
+      if (this.sound) KH.Audio.noteOn(m, vel);
+      this.emit({ type: 'noteon', note: m, vel });
+    },
+
+    noteOff(m) {
+      if (!this.held.has(m)) return;
+      this.held.delete(m);
+      KH.Audio.noteOff(m);
+      this.emit({ type: 'noteoff', note: m });
+    },
+
+    heldNotes() {
+      return [...this.held.keys()];
+    },
+
+    releaseAll() {
+      for (const m of this.heldNotes()) this.noteOff(m);
+    },
+
+    bindComputerKeyboard() {
+      const typing = (e) => /INPUT|SELECT|TEXTAREA/.test(e.target.tagName);
+      window.addEventListener('keydown', (e) => {
+        if (typing(e) || e.metaKey || e.ctrlKey) return;
+        const k = e.key.toLowerCase();
+        if (k === 'z') { this.releaseAll(); this.pcOctave = Math.max(-2, this.pcOctave - 1); this.emit({ type: 'pcoctave' }); return; }
+        if (k === 'x') { this.releaseAll(); this.pcOctave = Math.min(1, this.pcOctave + 1); this.emit({ type: 'pcoctave' }); return; }
+        if (k in KEYMAP) {
+          e.preventDefault();
+          if (e.repeat) return;
+          KH.Audio.init();
+          this.noteOn(KEYMAP[k] + this.pcOctave * 12, 100);
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        if (k in KEYMAP) this.noteOff(KEYMAP[k] + this.pcOctave * 12);
+      });
+      window.addEventListener('blur', () => this.releaseAll());
+    },
+  };
+
+  KH.Input = I;
+})();

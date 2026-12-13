@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keys Hero</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="logo" id="nav-home">KEYS<span>HERO</span></div>
+    <nav>
+      <button class="btn small ghost" id="nav-map">🗺️ Lessons</button>
+      <button class="btn small ghost" id="nav-lab">🧪 Chord Lab</button>
+      <button class="btn small ghost" id="nav-set">⚙️</button>
+    </nav>
+    <div id="midi-status" class="pill warn">Connecting…</div>
+  </header>
+  <main>
+    <section class="screen" id="screen-home"></section>
+    <section class="screen" id="screen-map"></section>
+    <section class="screen" id="screen-intro"></section>
+    <section class="screen" id="screen-game"></section>
+    <section class="screen" id="screen-results"></section>
+    <section class="screen" id="screen-lab"></section>
+    <section class="screen" id="screen-settings"></section>
+  </main>
+  <div id="toast"></div>
+  <script src="js/music.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/lessons.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
