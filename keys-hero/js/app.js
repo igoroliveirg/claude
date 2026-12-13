@@ -148,7 +148,10 @@
       txt = 'This browser has no MIDI: use Google Chrome';
     } else if (I.status === 'denied') {
       cls = 'bad';
-      txt = 'MIDI permission denied: allow it in the address bar';
+      txt = 'MIDI permission denied: allow MIDI access and restart';
+    } else if (I.status === 'error') {
+      cls = 'bad';
+      txt = 'MIDI could not start: replug the MPK Mini and reopen the app';
     } else if (I.status === 'idle') txt = 'Click anywhere to connect';
     s.className = 'pill ' + cls;
     s.textContent = txt;

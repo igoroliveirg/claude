@@ -3,22 +3,27 @@
 A playful, Guitar-Hero-style keyboard teacher built for the **AKAI MPK Mini** (mk1/mk2/mk3/IV), running on your Mac.
 Notes fall onto an on-screen copy of your 25 keys. You play them on the MPK and learn the chords step by step.
 
-## Start it on your Mac
+## Install the Mac app
 
-1. Plug the **MPK Mini** into your Mac with USB (no driver needed).
-2. Install **Google Chrome** if you don't have it. *Safari can't read MIDI keyboards.*
-3. Double-click **`Start Keys Hero.command`** in this folder.
-   - The first time, macOS may block it. In that case right-click the file, choose **Open**, then click **Open** again.
-   - Or run this in Terminal from this folder:
-     ```bash
-     python3 -m http.server 8765
-     ```
-     Then open <http://localhost:8765> in Chrome.
-4. When Chrome asks **"Use your MIDI devices?"**, click **Allow**. The top-right pill turns green with your MPK's name.
+1. Download the zip for your Mac (Apple menu  → **About This Mac** → *Chip*):
+   - **Apple M1/M2/M3/M4** → `KeysHero-Mac-Apple-Silicon-M1-M2-M3-M4.zip`
+   - **Intel** → `KeysHero-Mac-Intel.zip`
+2. Double-click the zip to unpack it.
+3. **Right-click `Install Keys Hero.command` → Open → Open.** It copies **Keys Hero** into *Applications*, signs it for your Mac and launches it. You only do this once. After that, open Keys Hero from Launchpad, Spotlight or the Dock like any other app.
+   - If macOS still says it can't be opened, go to System Settings → Privacy & Security, scroll down, and click **Open Anyway**.
+4. Plug the **MPK Mini** in with USB. The top-right pill turns green with its name. No driver, browser or permission prompt is needed.
 
 The MPK Mini has no speaker, so Keys Hero plays the sound itself. Turn your Mac's volume up.
 
 No MPK handy? Use the computer keys `A W S E D F T G Y H U J K` (white and black keys from C), and `Z`/`X` to shift the octave.
+
+### Build the app yourself
+
+```bash
+npm install
+npm run build:mac   # writes dist/Keys Hero-darwin-arm64 and -x64
+npm start           # run it without packaging
+```
 
 ## MPK Mini controls
 
@@ -63,7 +68,8 @@ You can also pick any root and type to see and hear how it's built. A cheat shee
 
 ## Files
 
-- `index.html`, `style.css`: the app (no install, no build step)
+- `main.js`, `package.json`: the Electron wrapper that makes it a native Mac app with MIDI access
+- `index.html`, `style.css`, `fonts/`: the app's interface
 - `js/music.js`: note names, chord formulas, chord detector
 - `js/lessons.js`: the curriculum (easy to add songs/lessons)
 - `js/game.js`: falling-notes engine (practice and rhythm modes)

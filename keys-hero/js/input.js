@@ -45,7 +45,7 @@
         this.refresh();
       } catch (e) {
         console.warn('MIDI access failed', e);
-        this.status = 'denied';
+        this.status = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'denied' : 'error';
         this.emit({ type: 'devices' });
       }
     },
