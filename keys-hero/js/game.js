@@ -20,9 +20,9 @@
   KH.KEY_HIGH = HIGH;
 
   const GRADES = {
-    perfect: { pts: 100, text: 'PERFEITO!', color: '#ff8c2e' },
-    great: { pts: 80, text: 'ÓTIMO!', color: '#ffffff' },
-    good: { pts: 60, text: 'BOM', color: '#ffc999' },
+    perfect: { pts: 100, text: 'Perfeito', color: '#87ecbd' },
+    great: { pts: 80, text: 'Ótimo', color: '#ffffff' },
+    good: { pts: 60, text: 'Bom', color: '#ffcf93' },
   };
 
   const DRUMS = new Set(['kick', 'snare', 'hat', 'rim', 'shaker']);
@@ -85,6 +85,7 @@
       this.counts = { perfect: 0, great: 0, good: 0, miss: 0, wrong: 0 };
       this.flash = new Map();
       this.particles = [];
+      this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
       this.popups = [];
       this.running = false;
       this.paused = false;
@@ -97,6 +98,41 @@
         if (ev.type === 'noteoff' && this.running && this.t >= -this.spb) this.rec.push({ t: this.t, off: true, note: ev.note });
       });
       this.resize();
+      this.bindPiano();
+    }
+
+    // Pointer input shares the MIDI path. Test the raised black keys first.
+    bindPiano() {
+      const held = new Map();
+      const play = (e) => {
+        if (this.paused || !this.running || (!held.has(e.pointerId) && e.type !== 'pointerdown')) return;
+        const x = e.offsetX, y = e.offsetY - this.kbTop;
+        let note;
+        if (x >= 0 && x < this.W && y >= 0 && y <= this.kbH) {
+          note = WHITES[Math.floor(x / this.ww)];
+          if (y < this.kbH * .6) {
+            for (const n of [note - 1, note + 1]) {
+              if (n <= LOW || n >= HIGH || !KH.isBlack(n)) continue;
+              const r = this.keyRect(n);
+              if (r.x <= x && x <= r.x + r.w) note = n;
+            }
+          }
+        }
+        const previous = held.get(e.pointerId);
+        if (previous === note) return;
+        if (previous != null) KH.Input.noteOff(previous);
+        held.set(e.pointerId, note);
+        if (note != null) {
+          this.c.setPointerCapture(e.pointerId);
+          KH.Input.noteOn(note, 100);
+        }
+      };
+      this.c.onpointerdown = this.c.onpointermove = play;
+      this.c.onlostpointercapture = e => {
+        const m = held.get(e.pointerId);
+        held.delete(e.pointerId);
+        if (m != null) KH.Input.noteOff(m);
+      };
     }
 
     start() {
@@ -107,7 +143,7 @@
         const dt = Math.min(0.05, (ts - this.lastTs) / 1000);
         this.lastTs = ts;
         if (!this.paused) this.update(dt);
-        this.draw(dt);
+        if (!this.paused) this.draw(dt);
         this.raf = requestAnimationFrame(loop);
       };
       this.raf = requestAnimationFrame(loop);
@@ -117,6 +153,7 @@
       this.running = false;
       cancelAnimationFrame(this.raf);
       window.removeEventListener('resize', this.onResize);
+      clearTimeout(this.endTimer);
       this.unsub && this.unsub();
     }
 
@@ -264,7 +301,7 @@
       for (const m of e.notes) {
         const r = this.keyRect(fold(m));
         this.flashKey(m, 'good');
-        for (let k = 0; k < 14; k++) {
+        for (let k = 0; !this.reducedMotion.matches && k < 7; k++) {
           this.particles.push({
             x: r.x + r.w / 2,
             y: this.kbTop,
@@ -276,9 +313,9 @@
           });
         }
       }
-      const label = this.mode === 'wait' ? (e.label ? e.label.replace(/\s*\+\s*baixo$/, '') + '!' : 'BOA!') : GRADES[grade].text;
+      const label = this.mode === 'wait' ? (e.label ? e.label.replace(/\s*\+\s*baixo$/, '') + '!' : 'Boa!') : GRADES[grade].text;
       this.popup(label, color);
-      if (this.combo > 0 && this.combo % 10 === 0) this.popup(this.combo + ' DE COMBO! 🔥', '#ffa94d', 0.35);
+      if (this.combo > 0 && this.combo % 10 === 0) this.popup(this.combo + ' em sequência', '#ffa94d', 0.35);
     }
 
     miss(e) {
@@ -287,7 +324,7 @@
       e.missing = e.pcs.filter((p) => !held.has(p));
       this.counts.miss++;
       this.combo = 0;
-      this.popup('ERROU', '#868e96');
+      this.popup('Errou', '#ff978c');
     }
 
     wrong(m) {
@@ -315,7 +352,7 @@
         accuracy = Math.round((total / attempts) * 100);
       }
       const stars = this.mode === 'play' ? (accuracy >= 92 ? 3 : accuracy >= 75 ? 2 : accuracy >= 50 ? 1 : 0) : 0;
-      setTimeout(
+      this.endTimer = setTimeout(
         () =>
           this.hooks.onEnd &&
           this.hooks.onEnd({
@@ -378,12 +415,12 @@
       const { W, H, kbTop } = this;
       const now = this.t;
       const pps = kbTop / this.lookahead;
-      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 160);
+      const pulse = this.reducedMotion.matches ? 0.5 : 0.5 + 0.5 * Math.sin(performance.now() / 270);
 
       // background
       const bg = g.createLinearGradient(0, 0, 0, kbTop);
-      bg.addColorStop(0, '#050505');
-      bg.addColorStop(1, '#170b03');
+      bg.addColorStop(0, '#141419');
+      bg.addColorStop(1, '#242429');
       g.fillStyle = bg;
       g.fillRect(0, 0, W, H);
 
@@ -407,11 +444,16 @@
       const firstBeat = Math.ceil(now / this.spb);
       for (let b = firstBeat; b * this.spb < now + this.lookahead; b++) {
         const y = kbTop - (b * this.spb - now) * pps;
-        g.fillStyle = b % 4 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)';
-        g.fillRect(0, y, W, b % 4 === 0 ? 2 : 1);
+        const first = b % (this.lesson.song.meter || 4) === 0;
+        g.fillStyle = first ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)';
+        g.fillRect(0, y, W, first ? 1.5 : 1);
       }
 
-      // notes
+      // Crop fading notes to the lanes, keeping the playing surface clear.
+      g.save();
+      g.beginPath();
+      g.rect(0, 0, W, kbTop);
+      g.clip();
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       for (const e of this.events) {
@@ -433,32 +475,32 @@
           const pc = mod12(m);
           minX = Math.min(minX, r.x);
           maxX = Math.max(maxX, r.x + r.w);
-          const pad = r.black ? 1 : 3;
+          const pad = Math.max(2, r.w * .11);
           g.save();
           g.globalAlpha = alpha;
           if (e.state === 'miss') {
             g.fillStyle = 'rgba(120,120,140,0.5)';
           } else {
             const grd = g.createLinearGradient(0, yTop, 0, yBottom);
-            grd.addColorStop(0, KH.pcColor(pc, 72));
-            grd.addColorStop(1, KH.pcColor(pc, 52));
+            grd.addColorStop(0, KH.pcColor(pc, 76));
+            grd.addColorStop(1, KH.pcColor(pc, 64));
             g.fillStyle = grd;
             g.shadowColor = KH.pcColor(pc, 60);
-            g.shadowBlur = e === this.waiting ? 18 + 14 * pulse : 12;
+            g.shadowBlur = e === this.waiting ? 8 + 6 * pulse : 0;
           }
-          const sc = e.state === 'hit' ? 1 + (1 - alpha) * 0.4 : 1;
+          const sc = !this.reducedMotion.matches && e.state === 'hit' ? 1 + (1 - alpha) * 0.4 : 1;
           const cx = r.x + r.w / 2;
           const w = (r.w - pad * 2) * sc;
           this.rr(cx - w / 2, yTop, w, h, 7);
           g.fill();
           g.shadowBlur = 0;
-          g.fillStyle = 'rgba(255,255,255,0.35)';
-          this.rr(cx - w / 2 + 3, yTop + 3, Math.max(2, w - 6), 4, 2);
-          g.fill();
+          g.strokeStyle = 'rgba(255,255,255,0.25)';
+          g.lineWidth = 1;
+          g.stroke();
           if (this.settings.labels !== false && r.w > 16) {
-            g.fillStyle = '#050505';
-            g.font = `700 ${Math.min(15, r.w * 0.42)}px Fredoka, system-ui, sans-serif`;
-            g.fillText(KH.noteName(m), cx, yBottom - 12);
+            g.fillStyle = '#15151a';
+            g.font = `600 ${Math.min(16, r.w * 0.4)}px -apple-system, system-ui, sans-serif`;
+            g.fillText(KH.noteName(m), cx, yBottom - Math.min(17, h / 2));
           }
           g.restore();
         }
@@ -467,9 +509,9 @@
           g.globalAlpha = alpha;
           const sym = e.label.replace(/\s*\+\s*baixo$/, '');
           const full = KH.chordName(e.label);
-          g.font = '700 19px Fredoka, system-ui, sans-serif';
+          g.font = '700 19px -apple-system, system-ui, sans-serif';
           const sw = g.measureText(sym).width;
-          g.font = '500 14px Fredoka, system-ui, sans-serif';
+          g.font = '500 14px -apple-system, system-ui, sans-serif';
           const fw = full ? g.measureText(full).width : 0;
           const tw = sw + (full ? fw + 12 : 0) + 22;
           let x = minX - tw - 8;
@@ -480,24 +522,24 @@
           this.rr(x, y, tw, 28, 14);
           g.fill();
           g.textAlign = 'left';
-          g.fillStyle = '#170b03';
-          g.font = '700 19px Fredoka, system-ui, sans-serif';
+          g.fillStyle = '#201f23';
+          g.font = '700 19px -apple-system, system-ui, sans-serif';
           g.fillText(sym, x + 11, y + 14.5);
           if (full) {
-            g.fillStyle = '#e8590c';
-            g.font = '500 14px Fredoka, system-ui, sans-serif';
+            g.fillStyle = '#5c5960';
+            g.font = '500 14px -apple-system, system-ui, sans-serif';
             g.fillText(full, x + 11 + sw + 12, y + 15);
           }
           g.restore();
         }
       }
 
-      // hit line
+      g.restore();
       g.save();
-      g.shadowColor = this.waiting ? '#ffffff' : '#ff6a00';
-      g.shadowBlur = 16;
-      g.fillStyle = this.waiting ? `rgba(255,255,255,${0.6 + 0.4 * pulse})` : '#ff7a1a';
-      g.fillRect(0, kbTop - 3, W, 4);
+      g.shadowColor = '#ff7547';
+      g.shadowBlur = 7;
+      g.fillStyle = this.waiting ? `rgba(255,225,202,${0.8 + 0.2 * pulse})` : '#ff7846';
+      g.fillRect(0, kbTop - 2, W, 3);
       g.restore();
 
       this.drawKeyboard(targetSet, pulse);
@@ -534,11 +576,11 @@
 
       // popups
       for (const p of this.popups) {
-        const k = 1 - p.life / p.max;
+        const k = this.reducedMotion.matches ? .35 : 1 - p.life / p.max;
         g.save();
         g.globalAlpha = Math.min(1, p.life * 3);
         g.fillStyle = p.color;
-        g.font = `800 ${34 + 10 * (1 - k)}px Fredoka, system-ui, sans-serif`;
+        g.font = `650 ${24 + 5 * (1 - k)}px -apple-system, system-ui, sans-serif`;
         g.textAlign = 'center';
         g.shadowColor = 'rgba(0,0,0,0.6)';
         g.shadowBlur = 8;
@@ -549,29 +591,23 @@
       // countdown
       if (now < 0) {
         const nleft = Math.ceil(-now / this.spb);
-        const frac = (-now / this.spb) % 1;
+        const frac = this.reducedMotion.matches ? 1 : (-now / this.spb) % 1;
         g.save();
+        g.fillStyle = 'rgba(17,17,22,.84)';
+        const msg = this.mode === 'wait' ? 'A música espera você acertar' : 'Toque quando a nota chegar à linha';
+        g.font = '500 16px -apple-system, system-ui, sans-serif';
+        const width = Math.min(W - 24, g.measureText(msg).width + 52);
+        const y = Math.round(kbTop * .46);
+        this.rr((W - width) / 2, y - 68, width, 132, 24);
+        g.fill();
         g.fillStyle = '#fff';
-        g.globalAlpha = 0.4 + 0.6 * frac;
-        g.font = `800 ${90 + 40 * frac}px Fredoka, system-ui, sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        g.fillText(nleft > 4 ? '' : String(nleft), W / 2, kbTop * 0.4);
-        g.font = '600 20px Fredoka, system-ui, sans-serif';
-        g.globalAlpha = 0.85;
-        g.fillText(this.mode === 'wait' ? 'Treino: as notas esperam por você' : 'Prepare-se: toque quando as notas chegarem à linha!', W / 2, kbTop * 0.4 + 90);
+        g.fillText(msg, W / 2, y + 33, width - 22);
+        g.globalAlpha = 0.65 + 0.35 * frac;
+        g.font = '680 58px -apple-system, system-ui, sans-serif';
+        g.fillText(nleft > 4 ? '' : String(nleft), W / 2, y - 15);
         g.restore();
-      }
-
-      if (this.paused) {
-        g.fillStyle = 'rgba(0,0,0,0.55)';
-        g.fillRect(0, 0, W, H);
-        g.fillStyle = '#fff';
-        g.font = '800 56px Fredoka, system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.fillText('PAUSADO', W / 2, H * 0.4);
-        g.font = '500 18px Fredoka, system-ui, sans-serif';
-        g.fillText('Espaço / Pad 3 para continuar', W / 2, H * 0.4 + 46);
       }
     }
 
@@ -584,51 +620,76 @@
       const next = this.nextPending();
       const targetPcs = new Set(next ? next.pcs : []);
 
+      const gradient = (black, topColor, bottomColor) => {
+        const fill = g.createLinearGradient(0, top, 0, top + h * (black ? .6 : 1));
+        fill.addColorStop(0, topColor);
+        fill.addColorStop(black ? .95 : .65, bottomColor);
+        return fill;
+      };
+      const ebony = gradient(true, '#18181c', '#303036');
+      const ivory = gradient(false, '#dedee2', '#ffffff');
       const fillFor = (m, black) => {
         const f = this.flash.get(m);
         if (f && f.until > nowMs) {
-          if (f.kind === 'bad') return '#ff6b6b';
-          if (f.kind === 'good') return '#69db7c';
+          if (f.kind === 'bad') return '#ff7869';
+          if (f.kind === 'good') return '#82ebb4';
         }
-        if (held.has(m)) return targetPcs.has(mod12(m)) ? '#69db7c' : black ? '#6b6b6b' : '#d4d4d4';
-        if (targetSet.has(m)) return KH.pcColor(mod12(m), black ? 45 : 70 + 8 * pulse);
-        return black ? '#151515' : '#f8f9fa';
+        if (held.has(m)) return targetPcs.has(mod12(m)) ? '#82ebb4' : black ? '#686871' : '#d4d4d8';
+        if (targetSet.has(m)) return KH.pcColor(mod12(m), (black ? 59 : 70) + 5 * pulse);
+        return black ? ebony : ivory;
+      };
+      const legend = (m, r, bottom) => {
+        if (!this.settings.labels) return;
+        const x = r.x + r.w / 2;
+        const key = !this.settings.hands && KH.Input.computerKeyFor(m);
+        const target = targetSet.has(m);
+        const light = r.black && !target;
+        const label = m % 12 === 0 || target;
+        g.fillStyle = light ? '#d1d1d9' : target ? '#171719' : '#595961';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        if (label) {
+          g.font = `650 ${Math.min(16, r.w * .36)}px -apple-system, system-ui, sans-serif`;
+          g.fillText(KH.noteName(m), x, bottom - (key ? 38 : 18));
+        }
+        if (key) {
+          const width = Math.min(22, r.w - 6);
+          g.fillStyle = light ? '#ffffff24' : '#16161a14';
+          this.rr(x - width / 2, bottom - 27, width, 18, 4);
+          g.fill();
+          g.fillStyle = light ? '#fff' : '#3a353c';
+          g.font = '550 11px -apple-system, system-ui, sans-serif';
+          g.fillText(key, x, bottom - 17, width);
+        }
       };
 
-      g.fillStyle = '#000';
-      g.fillRect(0, top, this.W, h);
-      if (this.handZone) {
-        const hz = g.createLinearGradient(0, top + h, 0, this.H);
-        hz.addColorStop(0, '#141414');
-        hz.addColorStop(1, '#050505');
-        g.fillStyle = hz;
-        g.fillRect(0, top + h, this.W, this.H - top - h);
-      }
+      g.fillStyle = '#111114';
+      g.fillRect(0, top, this.W, this.H - top);
       for (const m of WHITES) {
         const r = this.keyRect(m);
         g.fillStyle = fillFor(m, false);
-        this.rr(r.x + 1, top + 2, r.w - 2, h - 4, 6);
+        this.rr(r.x + .85, top + 2, r.w - 1.7, h - 4, 6);
         g.fill();
-        if (this.settings.labels !== false && (m % 12 === 0 || targetSet.has(m))) {
-          g.fillStyle = targetSet.has(m) ? '#170b03' : '#868e96';
-          g.font = `700 ${Math.min(16, r.w * 0.38)}px Fredoka, system-ui, sans-serif`;
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          g.fillText(KH.noteName(m), r.x + r.w / 2, top + h - 18);
-        }
+        g.fillStyle = '#16161b24';
+        this.rr(r.x + .85, top + h - 7, r.w - 1.7, 5, 2);
+        g.fill();
+        legend(m, r, top + h);
       }
       for (let m = LOW; m <= HIGH; m++) {
         if (!KH.isBlack(m)) continue;
         const r = this.keyRect(m);
+        g.save();
+        g.shadowColor = '#0006';
+        g.shadowOffsetY = 3;
+        g.shadowBlur = 4;
         g.fillStyle = fillFor(m, true);
-        this.rr(r.x, top, r.w, h * 0.6, 4);
+        this.rr(r.x, top, r.w, h * .6, 5);
         g.fill();
-        if (targetSet.has(m) && this.settings.labels !== false) {
-          g.fillStyle = '#fff';
-          g.font = `700 ${Math.min(12, r.w * 0.4)}px Fredoka, system-ui, sans-serif`;
-          g.textAlign = 'center';
-          g.fillText(KH.noteName(m), r.x + r.w / 2, top + h * 0.6 - 12);
-        }
+        g.restore();
+        g.fillStyle = '#0007';
+        this.rr(r.x, top + h * .6 - 5, r.w, 5, 2);
+        g.fill();
+        legend(m, r, top + h * .6);
       }
     }
   }

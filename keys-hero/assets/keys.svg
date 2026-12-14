@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="case" x2=".38" y2="1">
+      <stop stop-color="#ff9144"/><stop offset=".46" stop-color="#ff5b2f"/><stop offset="1" stop-color="#df2f20"/>
+    </linearGradient>
+    <linearGradient id="ivory" x2="0" y2="1">
+      <stop stop-color="#ffe1c9"/><stop offset=".33" stop-color="#fff7ef"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <path id="body" d="M65 0C88 0 101 0 111 6Q122 12 126 26C128 34 128 49 128 64C128 88 128 102 121 112Q114 123 101 126C92 128 78 128 64 128C41 128 26 128 16 121Q5 114 2 101C0 92 0 78 0 64C0 40 0 26 7 16Q14 5 27 2C36 0 50 0 65 0Z"/>
+    <path id="keys" d="M19 38Q19 31 26 31H38V70Q38 75 43 75H47V96Q47 102 41 102H25Q19 102 19 96ZM50 75H53Q58 75 58 70V31H70V70Q70 75 75 75H78V96Q78 102 72 102H56Q50 102 50 96ZM81 75H85Q90 75 90 70V31H102Q109 31 109 38V96Q109 102 103 102H87Q81 102 81 96Z"/>
+  </defs>
+  <use href="#body" fill="url(#case)"/>
+  <use href="#body" transform="translate(1 1) scale(.984375)" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/>
+  <use href="#keys" y="3" fill="#8b140c" opacity=".27"/>
+  <use href="#keys" fill="url(#ivory)"/>
+  <path fill="#ad200f" opacity=".5" d="M41 31H55V68Q55 72 51 72H45Q41 72 41 68ZM73 31H87V68Q87 72 83 72H77Q73 72 73 68Z"/>
+</svg>

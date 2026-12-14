@@ -5,22 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Keys Hero</title>
   <meta name="claude:search" content="A playful keyboard and chord trainer in the style of a falling-notes rhythm game, made for a 25-key MIDI controller. Progressive lessons teach finding notes, triads, major and minor chords, the four-chord pop progression, inversions and seventh chords. Includes a practice mode that waits for you, a timed play mode with combos and stars, and a chord lab that names whatever you play.">
-  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="preload" as="image" href="assets/piano.jpg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header id="topbar">
-    <div class="logo" id="nav-home">KEYS<span>HERO</span></div>
-    <nav>
-      <button class="btn small ghost" id="nav-map">🗺️ Lições</button>
-      <button class="btn small ghost" id="nav-songs">🎵 Biblioteca</button>
-      <button class="btn small ghost" id="nav-jam">🎸 Jam</button>
-      <button class="btn small ghost" id="nav-lab">🧪 Laboratório de Acordes</button>
-      <button class="btn small ghost" id="nav-set">⚙️</button>
+  <aside id="sidebar" aria-label="Keys Hero">
+    <div class="window-bar">
+      <button class="icon-button" id="collapse" data-icon="sidebar" title="Ocultar barra lateral (⌥⌘S)" aria-label="Ocultar barra lateral"></button>
+    </div>
+    <div class="brand"><img src="assets/keys.svg" alt="" width="34" height="34">Keys Hero</div>
+    <nav aria-label="Navegação">
+      <button id="nav-home" data-nav="home" data-icon="today">Hoje</button>
+      <button id="nav-map" data-nav="map" data-icon="book">Lições</button>
+      <button id="nav-songs" data-nav="songs" data-icon="library">Biblioteca</button>
+      <button id="nav-favorites" data-nav="favorites" data-icon="heart">Favoritas</button>
+      <h2>Estúdio</h2>
+      <button id="nav-jam" data-nav="jam" data-icon="wave">Jam</button>
+      <button id="nav-lab" data-nav="lab" data-icon="keys">Acordes</button>
     </nav>
-    <div id="midi-status" class="pill warn">Conectando…</div>
-  </header>
+    <div class="sidebar-bottom">
+      <button id="nav-shortcuts" data-icon="keyboard">Atalhos</button>
+      <button id="nav-set" data-nav="settings" data-icon="settings">Ajustes</button>
+    </div>
+  </aside>
   <main>
+    <header id="topbar">
+      <button class="icon-button" id="expand" data-icon="sidebar" title="Mostrar barra lateral (⌥⌘S)" aria-label="Mostrar barra lateral"></button>
+      <button class="icon-button" id="back" data-icon="left" aria-label="Voltar" title="Voltar (⌘[)" hidden></button>
+      <div class="page-title"><h1 id="view-title"></h1><span id="view-subtitle"></span></div>
+      <div class="toolbar">
+        <button id="midi-status" popovertarget="midi-panel" aria-live="polite">Conectando…</button>
+        <section id="midi-panel" popover aria-label="Teclado e MIDI"></section>
+        <div class="volume">
+          <button id="mute" class="icon-button" aria-label="Silenciar"></button>
+          <input id="volume" aria-label="Volume" type="range" min="0" max="1" step="0.01">
+        </div>
+      </div>
+    </header>
     <section class="screen" id="screen-home"></section>
     <section class="screen" id="screen-map"></section>
     <section class="screen" id="screen-intro"></section>
@@ -33,7 +54,8 @@
     <section class="screen" id="screen-lab"></section>
     <section class="screen" id="screen-settings"></section>
   </main>
-  <div id="toast"></div>
+  <dialog id="shortcuts" aria-labelledby="shortcuts-title"></dialog>
+  <div id="toast" role="status"></div>
   <script src="js/music.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/input.js"></script>
@@ -47,6 +69,8 @@
   <script src="js/library.js"></script>
   <script src="js/lessons.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/covers.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
