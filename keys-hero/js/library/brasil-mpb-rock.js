@@ -54,7 +54,7 @@ KH.addSongs([
       R: 'G | Am7 | Cm | G | G | Am7 | Cm | G D/F# | Em G7 | C | Cm | G',
     },
     form: 'I V R V R I' },
-  { id: 'flores-titas', title: 'Flores', artist: 'Titãs', year: 1989, genre: 'rock', style: 'rock', bpm: 132, meter: 4, key: 'D', level: 1,
+  { id: 'flores-titas', accompaniment: 'pulse', title: 'Flores', artist: 'Titãs', year: 1989, genre: 'rock', style: 'rock', bpm: 132, meter: 4, key: 'D', level: 1,
     sections: {
       I: 'D | D | D | D',
       V: 'D | G | D | G | D | G | D | G | D | G',
@@ -424,7 +424,7 @@ KH.addSongs([
       D: 'Am7(9) Dm7(9) | G/B C7M | Am7(9) Dm7(9) | G/B Gm/Bb | A7 | G7/B A7/C# | Dm7 G7(13) | C7M | F7M | Bb7M | E7 | Am7(9)',
     },
     form: 'I A B C D' },
-  { id: 'oceano', title: 'Oceano', artist: 'Djavan', year: 1989, genre: 'mpb', style: 'ballad', bpm: 76, meter: 4, key: 'D', level: 4,
+  { id: 'oceano', accompaniment: 'bossa', title: 'Oceano', artist: 'Djavan', year: 1989, genre: 'mpb', style: 'ballad', bpm: 76, meter: 4, key: 'D', level: 4,
     sections: {
       I: 'D | G7M | D | G7M',
       V: 'D | G7M A7 | A#dim | Bm7 Bm7M | Bm7 Bm6 | Am7 D7(9) | Gm7 C7(9) | F#m7 B7(b9) | E7(9) | A7sus4(9)',

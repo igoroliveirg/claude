@@ -2,7 +2,7 @@
 KH.addSongs([
   // ---------- Anos 60 ----------
   {
-    id: 'venus-shocking-blue', title: 'Venus', artist: 'Shocking Blue', year: 1969, genre: 'pop', style: 'rock', bpm: 128, meter: 4, key: 'Em', level: 1,
+    id: 'venus-shocking-blue', accompaniment: 'soul', title: 'Venus', artist: 'Shocking Blue', year: 1969, genre: 'pop', style: 'rock', bpm: 128, meter: 4, key: 'Em', level: 1,
     sections: { I: 'Em | A | Em | A', V: 'Em | A | Em | A | Em | A | Em | A', R: 'Em | A | Em | A | Em | A | Em | A' },
     form: 'I V R V R R',
   },
@@ -195,7 +195,7 @@ KH.addSongs([
     form: 'V*4 R V*4 R R',
   },
   {
-    id: 'demons-imagine-dragons', title: 'Demons', artist: 'Imagine Dragons', year: 2012, genre: 'pop', style: 'pop', bpm: 90, meter: 4, key: 'Eb', level: 1,
+    id: 'demons-imagine-dragons', accompaniment: 'pulse', title: 'Demons', artist: 'Imagine Dragons', year: 2012, genre: 'pop', style: 'pop', bpm: 90, meter: 4, key: 'Eb', level: 1,
     sections: { V: 'Eb | Bb | Cm | Ab', R: 'Eb | Bb | Cm | Ab | Eb | Bb | Cm | Ab' },
     form: 'V*2 R V*2 R R',
   },
@@ -280,7 +280,7 @@ KH.addSongs([
     form: 'V*4 R V*2 R R',
   },
   {
-    id: 'despacito-luis-fonsi', title: 'Despacito', artist: 'Luis Fonsi feat. Daddy Yankee', year: 2017, genre: 'latina', style: 'pop', bpm: 89, meter: 4, key: 'Bm', level: 1,
+    id: 'despacito-luis-fonsi', accompaniment: 'picked', title: 'Despacito', artist: 'Luis Fonsi feat. Daddy Yankee', year: 2017, genre: 'latina', style: 'pop', bpm: 89, meter: 4, key: 'Bm', level: 1,
     sections: { V: 'Bm | G | D | A', R: 'Bm | G | D | A | Bm | G | D | A' },
     form: 'V*4 R*2 V*4 R*2',
   },

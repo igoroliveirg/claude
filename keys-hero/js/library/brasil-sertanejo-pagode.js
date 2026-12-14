@@ -126,7 +126,7 @@ KH.addSongs([
       F: 'A E | D/F# E | A',
     },
     form: 'I R T V R T P R T F' },
-  { id: 'dez-por-cento', title: '10%', artist: 'Maiara & Maraisa', year: 2016, genre: 'sertanejo', style: 'ballad', bpm: 80, meter: 4, key: 'G', level: 1,
+  { id: 'dez-por-cento', accompaniment: 'piano', title: '10%', artist: 'Maiara & Maraisa', year: 2016, genre: 'sertanejo', style: 'ballad', bpm: 80, meter: 4, key: 'G', level: 1,
     sections: {
       V: 'C9 | D | Bm | Em7 | C9 | D | Bm | Em7',
       P: 'C9 | D | Bm | Em7 C9 | D | %',
@@ -494,7 +494,7 @@ KH.addSongs([
     },
     form: 'A B A B' },
   // ---------------- Mais sertanejo e samba ----------------
-  { id: 'na-hora-da-raiva', title: 'Na Hora da Raiva', artist: 'Henrique & Juliano', year: 2015, genre: 'sertanejo', style: 'ballad', bpm: 76, meter: 4, key: 'C', level: 1,
+  { id: 'na-hora-da-raiva', accompaniment: 'pulse', title: 'Na Hora da Raiva', artist: 'Henrique & Juliano', year: 2015, genre: 'sertanejo', style: 'ballad', bpm: 76, meter: 4, key: 'C', level: 1,
     sections: {
       V: 'C | G | Am | F | C | G | Am | F',
       R: 'C | G | Am | F | C | % | G | Am | F | % | C G | Am F',

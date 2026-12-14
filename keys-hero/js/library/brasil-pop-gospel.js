@@ -440,7 +440,7 @@ KH.addSongs([
     form: 'L L*4 L*2 W*4 L*6 L*2 L*3 B*4 W*2 L*3' },
 
   // ---------------- Pop (cont.) ----------------
-  { id: 'envolver-anitta', title: 'Envolver', artist: 'Anitta', year: 2021, genre: 'pop', style: 'pop', bpm: 92, meter: 4, key: 'Em', level: 1,
+  { id: 'envolver-anitta', accompaniment: 'soul', title: 'Envolver', artist: 'Anitta', year: 2021, genre: 'pop', style: 'pop', bpm: 92, meter: 4, key: 'Em', level: 1,
     sections: {
       I: 'C D | Em',
       V: 'C D | Em | C D | Em | Am | Em | C D | Em',

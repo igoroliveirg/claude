@@ -26,9 +26,9 @@
   };
 
   const DRUMS = new Set(['kick', 'snare', 'hat', 'rim', 'shaker']);
-  KH.fireBacking = (b, durS) => {
-    if (DRUMS.has(b.kind)) KH.Audio.drum(b.kind, b.vel || 1);
-    else for (const m of b.notes) KH.Audio.tone(m, durS, b.kind, b.kind === 'lead' ? 100 : 85);
+  KH.fireBacking = (b, durS, bus) => {
+    if (DRUMS.has(b.kind)) KH.Audio.drum(b.kind, b.vel || 1, bus?.output);
+    else for (const m of b.notes) KH.Audio.tone(m, durS, b.kind, b.vel ?? (b.kind === 'lead' ? 100 : 85), bus?.output);
   };
 
   class Game {
@@ -75,7 +75,19 @@
       // everything you play, in song time, so you can listen back
       this.rec = [];
       for (const b of this.backing) this.endTime = Math.max(this.endTime, b.time + Math.min(b.durS, 2) + 0.5);
-      this.leadIn = 4 * this.spb;
+      const count = lesson.lib ? (lesson.song.meter || 4) : 4;
+      this.leadIn = count * this.spb;
+      // Wait mode stops at the very first target. Let the player hear the
+      // opening bar during the count-in in both modes, before scoring starts.
+      this.demonstrate = !!lesson.lib && this.band && !opts.loop;
+      if (this.demonstrate) {
+        const { score } = KH.songDemo(lesson, count);
+        const cue = score.filter(b => b.notes).map(b => ({
+          ...b, t: b.t - count, time: (b.t - count) * this.spb, durS: b.dur * this.spb, cue: true,
+        }));
+        this.backing = cue.concat(this.backing);
+      }
+      this.bus = this.band ? KH.Audio.bus() : null;
       this.t = -this.leadIn;
       this.window = 0.3;
       this.lookahead = mode === 'wait' ? 3.4 : 3.0;
@@ -155,10 +167,16 @@
       window.removeEventListener('resize', this.onResize);
       clearTimeout(this.endTimer);
       this.unsub && this.unsub();
+      this.bus?.stop();
+      this.bus = null;
     }
 
     togglePause() {
       this.paused = !this.paused;
+      if (this.paused) {
+        this.bus?.stop();
+        this.bus = null;
+      } else if (this.band) this.bus = KH.Audio.bus();
       this.lastTs = performance.now();
       return this.paused;
     }
@@ -237,7 +255,7 @@
         if (b.time > this.t || b.time >= hold) break;
         this.bIdx++;
         if (this.t - b.time > 0.25) continue; // skipped while paused, don't burst
-        KH.fireBacking(b, b.durS);
+        KH.fireBacking(b, b.durS, this.bus);
       }
     }
 
@@ -594,7 +612,8 @@
         const frac = this.reducedMotion.matches ? 1 : (-now / this.spb) % 1;
         g.save();
         g.fillStyle = 'rgba(17,17,22,.84)';
-        const msg = this.mode === 'wait' ? 'A música espera você acertar' : 'Toque quando a nota chegar à linha';
+        const msg = this.demonstrate ? 'Ouça o início e toque após a contagem' :
+          this.mode === 'wait' ? 'A música espera você acertar' : 'Toque quando a nota chegar à linha';
         g.font = '500 16px -apple-system, system-ui, sans-serif';
         const width = Math.min(W - 24, g.measureText(msg).width + 52);
         const y = Math.round(kbTop * .46);
@@ -606,7 +625,7 @@
         g.fillText(msg, W / 2, y + 33, width - 22);
         g.globalAlpha = 0.65 + 0.35 * frac;
         g.font = '680 58px -apple-system, system-ui, sans-serif';
-        g.fillText(nleft > 4 ? '' : String(nleft), W / 2, y - 15);
+        g.fillText(String(nleft), W / 2, y - 15);
         g.restore();
       }
     }

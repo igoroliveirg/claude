@@ -56,7 +56,7 @@ KH.addSongs([
       R: 'G | Am7 | Cm | G | G | Am7 | Cm | G D/F# | Em G7 | C | Cm | G',
     },
     form: 'I V R V R I' },
-  { id: 'flores-titas', title: 'Flores', artist: 'Titãs', year: 1989, genre: 'rock', style: 'rock', bpm: 132, meter: 4, key: 'D', level: 1,
+  { id: 'flores-titas', accompaniment: 'pulse', title: 'Flores', artist: 'Titãs', year: 1989, genre: 'rock', style: 'rock', bpm: 132, meter: 4, key: 'D', level: 1,
     sections: {
       I: 'D | D | D | D',
       V: 'D | G | D | G | D | G | D | G | D | G',
@@ -426,7 +426,7 @@ KH.addSongs([
       D: 'Am7(9) Dm7(9) | G/B C7M | Am7(9) Dm7(9) | G/B Gm/Bb | A7 | G7/B A7/C# | Dm7 G7(13) | C7M | F7M | Bb7M | E7 | Am7(9)',
     },
     form: 'I A B C D' },
-  { id: 'oceano', title: 'Oceano', artist: 'Djavan', year: 1989, genre: 'mpb', style: 'ballad', bpm: 76, meter: 4, key: 'D', level: 4,
+  { id: 'oceano', accompaniment: 'bossa', title: 'Oceano', artist: 'Djavan', year: 1989, genre: 'mpb', style: 'ballad', bpm: 76, meter: 4, key: 'D', level: 4,
     sections: {
       I: 'D | G7M | D | G7M',
       V: 'D | G7M A7 | A#dim | Bm7 Bm7M | Bm7 Bm6 | Am7 D7(9) | Gm7 C7(9) | F#m7 B7(b9) | E7(9) | A7sus4(9)',
@@ -1018,7 +1018,7 @@ KH.addSongs([
     form: 'L L*4 L*2 W*4 L*6 L*2 L*3 B*4 W*2 L*3' },
 
   // ---------------- Pop (cont.) ----------------
-  { id: 'envolver-anitta', title: 'Envolver', artist: 'Anitta', year: 2021, genre: 'pop', style: 'pop', bpm: 92, meter: 4, key: 'Em', level: 1,
+  { id: 'envolver-anitta', accompaniment: 'soul', title: 'Envolver', artist: 'Anitta', year: 2021, genre: 'pop', style: 'pop', bpm: 92, meter: 4, key: 'Em', level: 1,
     sections: {
       I: 'C D | Em',
       V: 'C D | Em | C D | Em | Am | Em | C D | Em',
@@ -1228,7 +1228,7 @@ KH.addSongs([
       F: 'A E | D/F# E | A',
     },
     form: 'I R T V R T P R T F' },
-  { id: 'dez-por-cento', title: '10%', artist: 'Maiara & Maraisa', year: 2016, genre: 'sertanejo', style: 'ballad', bpm: 80, meter: 4, key: 'G', level: 1,
+  { id: 'dez-por-cento', accompaniment: 'piano', title: '10%', artist: 'Maiara & Maraisa', year: 2016, genre: 'sertanejo', style: 'ballad', bpm: 80, meter: 4, key: 'G', level: 1,
     sections: {
       V: 'C9 | D | Bm | Em7 | C9 | D | Bm | Em7',
       P: 'C9 | D | Bm | Em7 C9 | D | %',
@@ -1596,7 +1596,7 @@ KH.addSongs([
     },
     form: 'A B A B' },
   // ---------------- Mais sertanejo e samba ----------------
-  { id: 'na-hora-da-raiva', title: 'Na Hora da Raiva', artist: 'Henrique & Juliano', year: 2015, genre: 'sertanejo', style: 'ballad', bpm: 76, meter: 4, key: 'C', level: 1,
+  { id: 'na-hora-da-raiva', accompaniment: 'pulse', title: 'Na Hora da Raiva', artist: 'Henrique & Juliano', year: 2015, genre: 'sertanejo', style: 'ballad', bpm: 76, meter: 4, key: 'C', level: 1,
     sections: {
       V: 'C | G | Am | F | C | G | Am | F',
       R: 'C | G | Am | F | C | % | G | Am | F | % | C G | Am F',
@@ -3072,7 +3072,7 @@ KH.addSongs([
     }, form: 'A A B A A B' },
 
   // ---------------- BLUES ----------------
-  { id: 'billies-bounce', title: "Billie's Bounce", artist: 'Charlie Parker', year: 1945, genre: 'jazz', style: 'swing', bpm: 160, meter: 4, key: 'F', level: 4,
+  { id: 'billies-bounce', accompaniment: 'charleston', title: "Billie's Bounce", artist: 'Charlie Parker', year: 1945, genre: 'jazz', style: 'swing', bpm: 160, meter: 4, key: 'F', level: 4,
     sections: { A: 'F7 | Bb7 | F7 | Cm7 F7 | Bb7 | Bdim7 | F7 | Am7 D7 | Gm7 | C7 | F7 D7 | Gm7 C7' },
     form: 'A*6' },
   { id: 'nows-the-time', title: "Now's the Time", artist: 'Charlie Parker', year: 1945, genre: 'jazz', style: 'swing', bpm: 150, meter: 4, key: 'F', level: 3,
@@ -3081,10 +3081,10 @@ KH.addSongs([
   { id: 'blues-for-alice', title: 'Blues for Alice', artist: 'Charlie Parker', year: 1951, genre: 'jazz', style: 'swing', bpm: 170, meter: 4, key: 'F', level: 4,
     sections: { A: 'Fmaj7 | Em7b5 A7 | Dm7 G7 | Cm7 F7 | Bb7 | Bbm7 Eb7 | Am7 D7 | Abm7 Db7 | Gm7 | C7 | F7 D7 | Gm7 C7' },
     form: 'A*6' },
-  { id: 'straight-no-chaser', title: 'Straight, No Chaser', artist: 'Thelonious Monk', year: 1951, genre: 'jazz', style: 'swing', bpm: 150, meter: 4, key: 'F', level: 3,
+  { id: 'straight-no-chaser', accompaniment: 'syncopated', title: 'Straight, No Chaser', artist: 'Thelonious Monk', year: 1951, genre: 'jazz', style: 'swing', bpm: 150, meter: 4, key: 'F', level: 3,
     sections: { A: 'F7 | Bb7 | F7 | Cm7 F7 | Bb7 | % | F7 | Am7 D7 | Gm7 | C7 | F7 D7 | Gm7 C7' },
     form: 'A*6' },
-  { id: 'bags-groove', title: "Bags' Groove", artist: 'Milt Jackson', year: 1952, genre: 'jazz', style: 'swing', bpm: 130, meter: 4, key: 'F', level: 3,
+  { id: 'bags-groove', accompaniment: 'charleston', title: "Bags' Groove", artist: 'Milt Jackson', year: 1952, genre: 'jazz', style: 'swing', bpm: 130, meter: 4, key: 'F', level: 3,
     sections: { A: 'F7 | Bb7 | F7 | % | Bb7 | % | F7 | % | Gm7 | C7 | F7 | Gm7 C7' },
     form: 'A*6' },
   { id: 'tenor-madness', title: 'Tenor Madness', artist: 'Sonny Rollins', year: 1956, genre: 'jazz', style: 'swing', bpm: 160, meter: 4, key: 'Bb', level: 3,
@@ -3096,7 +3096,7 @@ KH.addSongs([
   { id: 'c-jam-blues', title: 'C Jam Blues', artist: 'Duke Ellington', year: 1942, genre: 'jazz', style: 'swing', bpm: 150, meter: 4, key: 'C', level: 2,
     sections: { A: 'C7 | F7 | C7 | % | F7 | % | C7 | % | G7 | F7 | C7 | G7' },
     form: 'A*6' },
-  { id: 'freddie-freeloader', title: 'Freddie Freeloader', artist: 'Miles Davis', year: 1959, genre: 'jazz', style: 'swing', bpm: 120, meter: 4, key: 'Bb', level: 2,
+  { id: 'freddie-freeloader', accompaniment: 'charleston', title: 'Freddie Freeloader', artist: 'Miles Davis', year: 1959, genre: 'jazz', style: 'swing', bpm: 120, meter: 4, key: 'Bb', level: 2,
     sections: { A: 'Bb7 | Eb7 | Bb7 | % | Eb7 | % | Bb7 | % | F7 | Eb7 Ab7 | Bb7 | %' },
     form: 'A*6' },
   { id: 'mr-pc', title: 'Mr. P.C.', artist: 'John Coltrane', year: 1959, genre: 'jazz', style: 'swing', bpm: 190, meter: 4, key: 'Cm', level: 3,
@@ -3108,7 +3108,7 @@ KH.addSongs([
   { id: 'all-blues', title: 'All Blues', artist: 'Miles Davis', year: 1959, genre: 'jazz', style: 'waltz', bpm: 140, meter: 3, key: 'G', level: 3,
     sections: { A: 'G7 | % | % | % | Gm7 | % | G7 | % | D7#9 | Eb7#9 D7#9 | G7 | %' },
     form: 'A*8' },
-  { id: 'blue-train', title: 'Blue Train', artist: 'John Coltrane', year: 1957, genre: 'jazz', style: 'swing', bpm: 130, meter: 4, key: 'Eb', level: 3,
+  { id: 'blue-train', accompaniment: 'syncopated', register: 'low', title: 'Blue Train', artist: 'John Coltrane', year: 1957, genre: 'jazz', style: 'swing', bpm: 130, meter: 4, key: 'Eb', level: 3,
     sections: { A: 'Eb7#9 | Ab7 | Eb7#9 | % | Ab7 | % | Eb7#9 | % | Bb7 | Ab7 | Eb7#9 | Bb7' },
     form: 'A*6' },
   { id: 'texas-flood', title: 'Texas Flood', artist: 'Stevie Ray Vaughan', year: 1983, genre: 'jazz', style: 'ballad', bpm: 60, meter: 4, key: 'G', level: 2,
@@ -3128,7 +3128,7 @@ KH.addSongs([
   { id: 'in-the-mood', title: 'In the Mood', artist: 'Glenn Miller', year: 1939, genre: 'jazz', style: 'swing', bpm: 170, meter: 4, key: 'Ab', level: 2,
     sections: { A: 'Ab7 | % | % | % | Db7 | % | Ab7 | % | Eb7 | Db7 | Ab7 | Eb7' },
     form: 'A*7' },
-  { id: 'walkin-miles-davis', title: "Walkin'", artist: 'Miles Davis (Richard Carpenter)', year: 1954, genre: 'jazz', style: 'swing', bpm: 140, meter: 4, key: 'F', level: 3,
+  { id: 'walkin-miles-davis', accompaniment: 'syncopated', title: "Walkin'", artist: 'Miles Davis (Richard Carpenter)', year: 1954, genre: 'jazz', style: 'swing', bpm: 140, meter: 4, key: 'F', level: 3,
     sections: { A: 'F7 | Bb7 | F7 | % | Bb7 | % | F7 | % | Gm7 | C7 | F7 | C7' },
     form: 'A*6' },
   { id: 'au-privave', title: 'Au Privave', artist: 'Charlie Parker', year: 1951, genre: 'jazz', style: 'swing', bpm: 170, meter: 4, key: 'F', level: 4,
@@ -3137,10 +3137,10 @@ KH.addSongs([
   { id: 'bessies-blues', title: "Bessie's Blues", artist: 'John Coltrane', year: 1964, genre: 'jazz', style: 'swing', bpm: 180, meter: 4, key: 'Eb', level: 2,
     sections: { A: 'Eb7 | Ab7 | Eb7 | % | Ab7 | % | Eb7 | % | Bb7 | Ab7 | Eb7 | Bb7' },
     form: 'A*6' },
-  { id: 'cool-blues', title: 'Cool Blues', artist: 'Charlie Parker', year: 1947, genre: 'jazz', style: 'swing', bpm: 150, meter: 4, key: 'C', level: 3,
+  { id: 'cool-blues', accompaniment: 'charleston', title: 'Cool Blues', artist: 'Charlie Parker', year: 1947, genre: 'jazz', style: 'swing', bpm: 150, meter: 4, key: 'C', level: 3,
     sections: { A: 'C7 | F7 | C7 | Gm7 C7 | F7 | % | C7 | Em7 A7 | Dm7 | G7 | C7 A7 | Dm7 G7' },
     form: 'A*6' },
-  { id: 'heart-and-soul', title: 'Heart and Soul', artist: 'Hoagy Carmichael / Frank Loesser', year: 1938, genre: 'jazz', style: 'pop', bpm: 120, meter: 4, key: 'C', level: 1,
+  { id: 'heart-and-soul', accompaniment: 'pulse', title: 'Heart and Soul', artist: 'Hoagy Carmichael / Frank Loesser', year: 1938, genre: 'jazz', style: 'pop', bpm: 120, meter: 4, key: 'C', level: 1,
     sections: { A: 'C | Am | F | G' },
     form: 'A*12' },
 
@@ -3266,7 +3266,7 @@ KH.addSongs([
 KH.addSongs([
   // ---------- Anos 60 ----------
   {
-    id: 'venus-shocking-blue', title: 'Venus', artist: 'Shocking Blue', year: 1969, genre: 'pop', style: 'rock', bpm: 128, meter: 4, key: 'Em', level: 1,
+    id: 'venus-shocking-blue', accompaniment: 'soul', title: 'Venus', artist: 'Shocking Blue', year: 1969, genre: 'pop', style: 'rock', bpm: 128, meter: 4, key: 'Em', level: 1,
     sections: { I: 'Em | A | Em | A', V: 'Em | A | Em | A | Em | A | Em | A', R: 'Em | A | Em | A | Em | A | Em | A' },
     form: 'I V R V R R',
   },
@@ -3459,7 +3459,7 @@ KH.addSongs([
     form: 'V*4 R V*4 R R',
   },
   {
-    id: 'demons-imagine-dragons', title: 'Demons', artist: 'Imagine Dragons', year: 2012, genre: 'pop', style: 'pop', bpm: 90, meter: 4, key: 'Eb', level: 1,
+    id: 'demons-imagine-dragons', accompaniment: 'pulse', title: 'Demons', artist: 'Imagine Dragons', year: 2012, genre: 'pop', style: 'pop', bpm: 90, meter: 4, key: 'Eb', level: 1,
     sections: { V: 'Eb | Bb | Cm | Ab', R: 'Eb | Bb | Cm | Ab | Eb | Bb | Cm | Ab' },
     form: 'V*2 R V*2 R R',
   },
@@ -3544,7 +3544,7 @@ KH.addSongs([
     form: 'V*4 R V*2 R R',
   },
   {
-    id: 'despacito-luis-fonsi', title: 'Despacito', artist: 'Luis Fonsi feat. Daddy Yankee', year: 2017, genre: 'latina', style: 'pop', bpm: 89, meter: 4, key: 'Bm', level: 1,
+    id: 'despacito-luis-fonsi', accompaniment: 'picked', title: 'Despacito', artist: 'Luis Fonsi feat. Daddy Yankee', year: 2017, genre: 'latina', style: 'pop', bpm: 89, meter: 4, key: 'Bm', level: 1,
     sections: { V: 'Bm | G | D | A', R: 'Bm | G | D | A | Bm | G | D | A' },
     form: 'V*4 R*2 V*4 R*2',
   },
@@ -3714,7 +3714,7 @@ KH.addSongs([
   { id: 'dust-in-the-wind-kansas', title: 'Dust in the Wind', artist: 'Kansas', year: 1977, genre: 'rock', style: 'ballad', bpm: 98, meter: 4, key: 'C', level: 2,
     sections: { V: 'C G/B | Am G | Dm | Am | C G/B | Am G | Dm | Am', R: 'D/F# | G | Am | Am | G | Dm | Am | Am' },
     form: 'V R V R V R' },
-  { id: 'wonderful-tonight-clapton', title: 'Wonderful Tonight', artist: 'Eric Clapton', year: 1977, genre: 'rock', style: 'ballad', bpm: 96, meter: 4, key: 'G', level: 2,
+  { id: 'wonderful-tonight-clapton', accompaniment: 'guitar', title: 'Wonderful Tonight', artist: 'Eric Clapton', year: 1977, genre: 'rock', style: 'ballad', bpm: 96, meter: 4, key: 'G', level: 2,
     sections: { V: 'G | D/F# | C | D | G | D/F# | C | D', B: 'C | D | G D/F# | Em | C | D | G | G' },
     form: 'V*3 B V*2 B V' },
   { id: 'horse-with-no-name-america', title: 'A Horse with No Name', artist: 'America', year: 1971, genre: 'rock', style: 'rock', bpm: 123, meter: 4, key: 'Em', level: 1,
@@ -3746,7 +3746,7 @@ KH.addSongs([
   { id: 'johnny-b-goode-chuck-berry', title: 'Johnny B. Goode', artist: 'Chuck Berry', year: 1958, genre: 'rock', style: 'rock', bpm: 168, meter: 4, key: 'Bb', level: 1,
     sections: { V: 'Bb | Bb | Bb | Bb | Eb | Eb | Bb | Bb | F | F | Bb | Bb' },
     form: 'V*10' },
-  { id: 'rock-around-the-clock-bill-haley', title: 'Rock Around the Clock', artist: 'Bill Haley & His Comets', year: 1954, genre: 'rock', style: 'shuffle', bpm: 180, meter: 4, key: 'A', level: 1,
+  { id: 'rock-around-the-clock-bill-haley', accompaniment: 'syncopated', title: 'Rock Around the Clock', artist: 'Bill Haley & His Comets', year: 1954, genre: 'rock', style: 'shuffle', bpm: 180, meter: 4, key: 'A', level: 1,
     sections: { V: 'A | A | A | A | D | D | A | A | E | D | A | A' },
     form: 'V*9' },
   { id: 'hound-dog-elvis', title: 'Hound Dog', artist: 'Elvis Presley', year: 1956, genre: 'rock', style: 'rock', bpm: 174, meter: 4, key: 'C', level: 1,
@@ -3785,7 +3785,7 @@ KH.addSongs([
   { id: 'whatd-i-say-ray-charles', title: "What'd I Say", artist: 'Ray Charles', year: 1959, genre: 'soul', style: 'shuffle', bpm: 176, meter: 4, key: 'E', level: 1,
     sections: { V: 'E7 | E7 | E7 | E7 | A7 | A7 | E7 | E7 | B7 | A7 | E7 | E7' },
     form: 'V*9' },
-  { id: 'mustang-sally-wilson-pickett', title: 'Mustang Sally', artist: 'Wilson Pickett', year: 1966, genre: 'soul', style: 'funk', bpm: 102, meter: 4, key: 'C', level: 1,
+  { id: 'mustang-sally-wilson-pickett', accompaniment: 'soul', register: 'low', title: 'Mustang Sally', artist: 'Wilson Pickett', year: 1966, genre: 'soul', style: 'funk', bpm: 102, meter: 4, key: 'C', level: 1,
     sections: { V: 'C7 | C7 | C7 | C7 | F7 | F7 | C7 | C7 | G7 | F7 | C7 | C7' },
     form: 'V*8' },
   { id: 'hit-the-road-jack-ray-charles', title: 'Hit the Road Jack', artist: 'Ray Charles', year: 1961, genre: 'soul', style: 'swing', bpm: 172, meter: 4, key: 'Am', level: 2,
@@ -3796,7 +3796,7 @@ KH.addSongs([
   { id: 'smells-like-teen-spirit-nirvana', title: 'Smells Like Teen Spirit', artist: 'Nirvana', year: 1991, genre: 'rock', style: 'rock', bpm: 117, meter: 4, key: 'Fm', level: 1,
     sections: { V: 'F5 Bb5 | Ab5 Db5' },
     form: 'V*32' },
-  { id: 'creep-radiohead', title: 'Creep', artist: 'Radiohead', year: 1992, genre: 'indie', style: 'rock', bpm: 92, meter: 4, key: 'G', level: 2,
+  { id: 'creep-radiohead', accompaniment: 'picked', title: 'Creep', artist: 'Radiohead', year: 1992, genre: 'indie', style: 'rock', bpm: 92, meter: 4, key: 'G', level: 2,
     sections: { V: 'G | B | C | Cm', R: 'G | B | C | Cm' },
     form: 'V*2 R*2 V R*2 V' },
   { id: 'zombie-cranberries', title: 'Zombie', artist: 'The Cranberries', year: 1994, genre: 'rock', style: 'rock', bpm: 84, meter: 4, key: 'Em', level: 1,
@@ -3868,7 +3868,7 @@ KH.addSongs([
   { id: 'friday-im-in-love-cure', title: "Friday I'm in Love", artist: 'The Cure', year: 1992, genre: 'indie', style: 'rock', bpm: 136, meter: 4, key: 'D', level: 1,
     sections: { V: 'D | G | D | A | Bm | G | D | A' },
     form: 'V*10' },
-  { id: 'save-tonight-eagle-eye-cherry', title: 'Save Tonight', artist: 'Eagle-Eye Cherry', year: 1997, genre: 'rock', style: 'rock', bpm: 120, meter: 4, key: 'Am', level: 1,
+  { id: 'save-tonight-eagle-eye-cherry', accompaniment: 'picked', title: 'Save Tonight', artist: 'Eagle-Eye Cherry', year: 1997, genre: 'rock', style: 'rock', bpm: 120, meter: 4, key: 'Am', level: 1,
     sections: { V: 'Am | F | C | G' },
     form: 'V*22' },
   { id: 'whats-up-4-non-blondes', title: "What's Up?", artist: '4 Non Blondes', year: 1992, genre: 'rock', style: 'rock', bpm: 134, meter: 4, key: 'A', level: 1,

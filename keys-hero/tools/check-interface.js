@@ -187,11 +187,55 @@ async function checkInterface() {
   $('#g-back').click();
   check($('#screen-home.active') && !game.running, 'Practice did not close cleanly');
 
+  show('songs');
+  $('#lib-genres').value = 'melody';
+  $('#lib-genres').dispatchEvent(new Event('input'));
+  while ($('#lib-more')) $('#lib-more').click();
+  const melodies = KH.LIBRARY.filter(e => e.melody && !e.id.startsWith('exemplo-'));
+  check(document.querySelectorAll('.lib-row').length === melodies.length &&
+    melodies.every(e => $(`.lib-row[data-id="${e.id}"]`)), 'Incorrect melody filter');
+  $('#lib-genres').value = 'all';
+  $('#lib-genres').dispatchEvent(new Event('input'));
+
+  // Select through the actual search result, including two charts that used
+  // to collapse into the very same beginner game and two shared harmonies.
+  for (const [id, first] of [
+    ['no-one-alicia-keys', 'E'], ['demons-imagine-dragons', 'Eb'],
+    ['london-bridge', 'G4'], ['mary-had-a-little-lamb', 'E4'],
+  ]) {
+    const entry = KH.LIBRARY.find(e => e.id === id);
+    show('songs');
+    $('#lib-q').value = entry.title;
+    $('#lib-q').dispatchEvent(new Event('input'));
+    await until(() => $(`.lib-row[data-id="${id}"]`), 'No search result for ' + id);
+    $(`.lib-row[data-id="${id}"]`).click();
+    check($('#sg-score span').textContent === first, 'Wrong preview for ' + id);
+    $('#sg-preview').click();
+    check($('#sg-score [aria-current]')?.textContent === first, 'No preview position for ' + id);
+    $('#sg-preview').click();
+    check(!$('#sg-score [aria-current]'), 'Preview did not stop for ' + id);
+    for (const mode of ['wait', 'play']) {
+      $('#sg-' + mode).click();
+      await frame();
+      const g = KH.currentGame;
+      check(g?.lesson.id === id && g.mode === mode, 'Stale game for ' + id);
+      check(g.backing.some(b => b.cue && b.notes && b.time < 0), 'Missing musical count-in for ' + id);
+      g.update(0);
+      check(!g.rec.length && !g.score && g.nextPending().i === 0, 'Demo scored for ' + id);
+      check($('#g-line [aria-current]')?.textContent === first, 'Wrong player order for ' + id);
+      checkLayout(mode + ' ' + id);
+      $('#g-back').click();
+      check(!g.running && !g.bus, 'Player survived navigation for ' + id);
+    }
+  }
   let songs = 0;
-  for (const { id } of KH.LIBRARY) {
+  for (const { id, melody } of KH.LIBRARY) {
     if (id.startsWith('exemplo-')) continue;
     show('song', { id });
     check($('#sg-memory'), 'Missing chord practice for ' + id);
+    check($('#sg-preview') && $('#sg-score span'), 'Missing song preview for ' + id);
+    if (melody) check($('[data-p="melody"][aria-pressed="true"]'), 'Melody not selected for ' + id);
+    else check($('[data-k="0"][aria-pressed="true"]'), 'Key changed for ' + id);
     check($('#sg-wait') && $('#sg-play'), 'Missing practice controls for ' + id);
     songs++;
   }

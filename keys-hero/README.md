@@ -24,9 +24,19 @@ Aprenda teclado com 12 lições, 559 músicas, um laboratório de acordes, rodad
 | Maior e menor | Lá menor, a sequência C → G → Am → F, Ré menor e Mi menor |
 | Novas tonalidades e ritmos | Baixo na mão esquerda, tom de Sol, acordes com sétima e Jam final |
 
-Na **Biblioteca**, busque uma música ou artista, escolha o nível e ajuste o tom. Selecione **Só acordes que sei** para ver as músicas que você já consegue acompanhar. Clique no coração para salvar uma faixa em **Favoritas**.
-
 Em **Jam**, escolha uma progressão, um ritmo e um andamento. Improvise nas teclas destacadas e use **Gravar** para ouvir o que tocou. Em **Acordes**, monte um acorde ou toque as notas para identificar o que acabou de tocar.
+
+## Biblioteca
+
+Busque uma música ou artista e clique em **Ouvir trecho**. O app toca até quatro compassos e destaca cada nota ou acorde na ordem em que aparece, inclusive as repetições. O trecho segue a parte, o tom e o nível escolhidos. Clique no coração para guardar a música em **Favoritas**.
+
+- Em **Todos os gêneros → Com melodia**, você encontra as 72 músicas com melodia escrita. Elas começam em **Melodia**. Se escolher **Acordes**, a banda toca a melodia enquanto você acompanha.
+- As outras 487 músicas são **arranjos de acordes**. O app gera o acompanhamento com instrumentos virtuais a partir da cifra, do ritmo e do andamento. A biblioteca não inclui gravações dos artistas nem faixas vocais.
+- Cada música abre no tom da cifra. Em **Acordes**, escolha **Simplificado** quando houver uma opção com menos teclas pretas. O filtro **Só acordes que sei** procura um tom com acordes que você já conhece. Ao começar a tocar, o app guarda sua escolha para aquela música.
+
+Com a banda ligada, a contagem de entrada toca um compasso do arranjo. Em **Treino**, o piano espera você acertar. Em **Jogar**, a música continua no andamento escolhido. A faixa acima do piano mostra o tom, o compasso e as próximas notas ou acordes.
+
+[Ver a prévia de uma música](docs/trecho.png) · [Ver a sequência durante o treino](docs/sequencia.png)
 
 ## Eco musical
 
@@ -98,7 +108,7 @@ codesign --verify --deep --strict "$app"
 open "$app"
 ```
 
-Execute `npm test` para verificar as 144 formas de acorde, a escolha dos desafios, os discos, a revisão de trechos e a interface. O teste de interface abre uma janela oculta de 900 × 620, sem som e sem acesso ao seu histórico. Verifica a navegação, o reconhecimento de acordes, os controles de treino, uma rodada com dicas e pausas, todas as etapas das lições e as páginas da biblioteca.
+Execute `npm test` para comparar as sequências e prévias do catálogo, conferir os arranjos em todos os níveis e verificar as 144 formas de acorde, a escolha dos desafios, os discos, a revisão de trechos e a interface. O teste de interface abre uma janela oculta de 900 × 620, sem som e sem acesso ao seu histórico. Verifica a navegação, o reconhecimento de acordes, os controles de treino, uma rodada com dicas e pausas, todas as etapas das lições e as páginas da biblioteca.
 
 ## Código e créditos
 

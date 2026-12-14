@@ -78,7 +78,7 @@
       tone.frequency.value = 1800 + 9000 * v;
       src.connect(tone).connect(g);
       g.connect(dest);
-      g.connect(this.verbIn);
+      if (dest === this.master) g.connect(this.verbIn);
       src.start(t);
       return { g, oscs: [src], piano: true };
     },
@@ -171,15 +171,32 @@
       o.stop(t + 0.06);
     },
 
+    // A transport owns a gain node, so leaving a song/preview can fade just
+    // its voices without releasing the live keyboard or the next song.
+    bus() {
+      this.init();
+      if (!this.ctx) return null;
+      const output = this.ctx.createGain();
+      output.connect(this.master);
+      return {
+        output,
+        stop: () => {
+          output.gain.setTargetAtTime(0,this.ctx.currentTime,.008);
+          setTimeout(() => output.disconnect(),80);
+        },
+      };
+    },
+
     // Backing-band voices for songs. Independent one-shot voices, so they never
     // cut off the notes the player is holding.
     // kind: 'lead' (the melody the app sings), 'pad' (soft chords), 'bass'
-    tone(m, dur = 0.5, kind = 'lead', vel = 90) {
+    tone(m, dur = 0.5, kind = 'lead', vel = 90, output = null) {
       this.init();
       if (!this.ctx || !this.enabled) return;
       const ctx = this.ctx;
+      const dest = output || this.master;
       if ((kind === 'pad' || kind === 'keys') && this.pianoReady()) {
-        const v = this.pianoNote(m, kind === 'pad' ? 52 : vel);
+        const v = this.pianoNote(m, kind === 'pad' ? 52 : vel, dest);
         const end = ctx.currentTime + Math.max(0.1, dur);
         v.g.gain.setTargetAtTime(0.0001, end, 0.15);
         v.oscs[0].stop(end + 1);
@@ -209,6 +226,24 @@
         lp.frequency.value = 700;
         peak = 0.32;
         rel = 0.12;
+      } else if (kind === 'electric' || kind === 'pluck') {
+        // A soft electric keyboard and short, picked strings. The attack
+        // is brighter than the sustain and follows the chart's dynamics.
+        const picked = kind === 'pluck';
+        add('sine',1,1);
+        add('triangle',2,picked ? .33 : .19);
+        add('sine',picked ? 3 : 4,picked ? .13 : .09,4);
+        lp.frequency.setValueAtTime(picked ? 5400 : 3500,t);
+        lp.frequency.exponentialRampToValueAtTime(Math.max(650, f*1.3),t+(picked ? .09 : .31));
+        const end = t + Math.max(.08,dur);
+        const peak = (picked ? .21 : .18) * vel/127;
+        g.gain.setValueAtTime(.0001,t);
+        g.gain.linearRampToValueAtTime(peak,t+(picked ? .004 : .012));
+        g.gain.exponentialRampToValueAtTime(peak*(picked ? .18 : .52),end);
+        g.gain.exponentialRampToValueAtTime(.0001,end+(picked ? .09 : .18));
+        lp.connect(g).connect(dest);
+        for (const o of oscs) { o.start(t); o.stop(end+.22); }
+        return;
       } else if (kind === 'pad') {
         add('triangle', 1, 0.7);
         add('sawtooth', 1, 0.08, -7);
@@ -232,7 +267,7 @@
         oscs.push(lfo);
       }
       peak *= 0.4 + (0.6 * vel) / 127;
-      lp.connect(g).connect(this.master);
+      lp.connect(g).connect(dest);
       const end = t + Math.max(0.08, dur);
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(peak, t + (kind === 'pad' ? 0.06 : 0.012));
@@ -245,7 +280,7 @@
     },
 
     // Tiny drum kit: 'kick', 'snare', 'hat'.
-    drum(kind, vel = 1) {
+    drum(kind, vel = 1, output = null) {
       this.init();
       if (!this.ctx || !this.enabled) return;
       const ctx = this.ctx;
@@ -258,7 +293,7 @@
         g.gain.setValueAtTime(0.0001, t);
         g.gain.linearRampToValueAtTime(0.6 * vel, t + 0.004);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
-        o.connect(g).connect(this.master);
+        o.connect(g).connect(output || this.master);
         o.start(t);
         o.stop(t + 0.34);
         return;
@@ -272,7 +307,7 @@
         o.frequency.exponentialRampToValueAtTime(160, t + 0.08);
         og.gain.setValueAtTime(0.12 * vel, t);
         og.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-        o.connect(og).connect(this.master);
+        o.connect(og).connect(output || this.master);
         o.start(t);
         o.stop(t + 0.12);
       }
@@ -291,7 +326,7 @@
       f.frequency.value = kind === 'snare' ? 1900 : kind === 'rim' ? 3000 : kind === 'shaker' ? 6000 : 8000;
       g.gain.setValueAtTime((kind === 'snare' ? 0.24 : kind === 'rim' ? 0.12 : kind === 'shaker' ? 0.035 : 0.055) * vel, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      src.connect(f).connect(g).connect(this.master);
+      src.connect(f).connect(g).connect(output || this.master);
       src.start(t);
       src.stop(t + dur + 0.02);
     },

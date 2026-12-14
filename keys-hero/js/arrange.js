@@ -151,8 +151,111 @@
   }
   KH.keyName = keyName;
 
+  // Earlier releases saved the automatic beginner transposition as if the
+  // player had chosen it. Recognize just that legacy default on open. New
+  // selections are explicit, including a deliberate return to the easy key.
+  KH.librarySetup = function (entry, saved, easy, familiar, onlyKnown = false) {
+    const known = familiar && !familiar.missing.length;
+    const automatic = saved && !saved.chosen && saved.level === 1 && saved.part === 'chords' &&
+      (saved.tr === easy || (known && saved.tr === familiar.k));
+    if (!saved || automatic) {
+      // Only use the familiar key automatically if the player asked for that filter.
+      if (onlyKnown && known) return { part: 'chords', level: 1, tr: familiar.k };
+      return { part: entry.melody ? 'melody' : 'chords', level: 1, tr: 0 };
+    }
+    return { part: saved.part === 'melody' && entry.melody ? 'melody' : 'chords',
+      level: saved.level, tr: saved.tr || 0 };
+  };
+
+  function readMelody(entry, transpose) {
+    if (!entry.melody) return [];
+    let t = 0;
+    const notes = [];
+    for (const token of entry.melody.trim().split(/\s+/)) {
+      const [note, value = '1'] = token.split(':');
+      const dur = Number(value);
+      if (note !== '-') notes.push({ t, notes: [KH.n(note) + transpose], dur });
+      t += dur;
+    }
+    return notes;
+  }
+
+  // Chord-only charts have no vocal line. Comp with the harmony that was
+  // written, even when the exercise reduces the player's part to triads.
+  // Positions are beats in a four-beat bar, followed by the voices to sound.
+  // 0..3 count upward from the bottom of the current close voicing.
+  const patterns = {
+    piano:  ['keys',     [[0,'all'],[1.5,'top'],[2,'pair'],[3.5,0]]],
+    pulse:  ['keys',     [[0,'pair'],[1,'all'],[2,'pair'],[3,'all']]],
+    hymn:   ['keys',     [[0,0],[.5,1],[1,'pair'],[2,0],[2.5,1],[3,'top'],[3.5,1]]],
+    picked: ['pluck',    [[0,0],[.5,'top'],[1,1],[1.5,'top'],[2,0],[2.5,1],[3,'top'],[3.5,1]]],
+    soul:   ['electric', [[0,'top'],[.75,'pair'],[1.5,0],[2.5,'pair'],[3.5,1]]],
+    pop:    ['keys',     [[0,'pair'],[1.5,0],[2.5,'top'],[3,'pair']]],
+    guitar: ['pluck',    [[0,'outer'],[1,1],[1.5,'top'],[2,'pair'],[3,0]]],
+    rock:   ['pluck',    [[0,'outer'],[.5,0],[1,'pair'],[2,'outer'],[2.5,0],[3,'pair']]],
+    bossa:  ['pluck',    [[0,'all'],[1.5,'pair'],[3,'all']]],
+    samba:  ['pluck',    [[0,0],[.75,'pair'],[1.5,'all'],[2.5,'pair'],[3.25,'all']]],
+    swing:  ['electric', [[0,'pair'],[1.66,'all'],[2,'top'],[3.66,'pair']]],
+    charleston: ['keys', [[0,'all'],[1.66,'pair']]],
+    syncopated: ['keys', [[0,'outer'],[.66,1],[2.66,'all'],[3,'top']]],
+    reggae: ['pluck',    [[.5,'pair'],[1.5,'all'],[2.5,'pair'],[3.5,'all']]],
+    forro:  ['electric', [[0,'outer'],[1,'pair'],[1.5,0],[2,'outer'],[3,'pair']]],
+    waltz:  ['keys',     [[0,0],[1,'pair'],[2,'pair']]],
+  };
+  function accompaniment(entry, style, segs, meter, backing) {
+    const genre = { gospel: 'hymn', sertanejo: 'picked', indie: 'pulse', soul: 'soul', mpb: 'picked' }[entry.genre];
+    const rhythm = { ballad: 'piano', country: 'picked', march: 'pulse', funk: 'soul', shuffle: 'swing' }[style];
+    const name = entry.accompaniment || (['pop', 'ballad'].includes(style) && genre) || rhythm || style;
+    const [kind, pattern] = patterns[name] || patterns.pop;
+    const scale = style === 'waltz' ? 1 : meter / 4;
+    let prev = null;
+    for (const s of segs) {
+      const v = KH.voice(KH.chordPcs(s.c, 4), prev, 60, 79);
+      prev = v;
+      const end = s.t + s.beats;
+      const attacks = [];
+      for (let bar = Math.floor(s.t / meter) * meter; bar < end - 1e-6; bar += meter) {
+        for (const [beat, part] of pattern) {
+          const t = bar + beat * scale;
+          if (t >= s.t - 1e-6 && t < end - 1e-6) attacks.push({ t, part });
+        }
+      }
+      // Land on short changes that would otherwise fall between two pulses.
+      if (!attacks.length || attacks[0].t - s.t > .55) attacks.unshift({ t: s.t, part: 'pair' });
+      for (const [i, { t, part }] of attacks.entries()) {
+        const notes = part === 'all' ? v : part === 'top' ? v.slice(-1) :
+          part === 'pair' ? v.slice(-2) : part === 'outer' ? [v[0], v.at(-1)] : [v[part]];
+        const gap = (attacks[i + 1]?.t ?? end) - t;
+        const dur = Math.min(gap * (kind === 'pluck' ? .72 : .93), 1.8);
+        const vel = (s.section === 'R' ? 56 : 49) + (t === s.t ? 7 : 0) - (notes.length - 1) * 4;
+        backing.push({ t, kind, notes, dur, vel });
+      }
+    }
+  }
+
+  // One score drives the demonstration, count-in and game. No note is sent
+  // through the controller input, so hearing a demo can never earn a hit.
+  KH.songDemo = function (item, beats, band = true) {
+    const { song } = item;
+    // Skip whole bars of rests, keeping any pickup in the correct beat.
+    const start = Math.floor(song.events[0].t / song.meter) * song.meter;
+    const end = Math.min(song.length, start + beats);
+    const score = [];
+    const add = e => score.push({ ...e, t: e.t - start, dur: Math.min(e.dur || .5, end - e.t) });
+    for (const [index, e] of song.events.entries()) {
+      if (e.t >= end - 1e-6) break;
+      add({ ...e, index, kind: 'keys', vel: e.notes.length === 1 ? 90 : 70 });
+    }
+    if (band) for (const b of song.backing) {
+      if (b.t >= end - 1e-6) break;
+      if (b.t >= start) add(b);
+    }
+    score.sort((a, b) => a.t - b.t);
+    return { score, length: end - start };
+  };
+
   KH.arrangeSong = function (entry, opts = {}) {
-    const part = opts.part || 'chords';
+    const part = opts.part === 'melody' && entry.melody ? 'melody' : 'chords';
     const level = opts.level || 1;
     const meter = entry.meter || 4;
     const k = part === 'melody' ? 0 : opts.transpose || 0;
@@ -182,14 +285,9 @@
     const lhNote = (pc) => 48 + mod(pc); // C3..B3
 
     // ---- what the player plays ----
+    const melody = readMelody(entry, k);
     if (part === 'melody') {
-      let t = 0;
-      for (const tok of entry.melody.trim().split(/\s+/)) {
-        const [note, b = '1'] = tok.split(':');
-        const beats = parseFloat(b);
-        if (note !== '-') events.push({ t, notes: [KH.n(note)], dur: beats });
-        t += beats;
-      }
+      events.push(...melody);
       if (playerBass) {
         // left hand joins the melody note at chord changes (3) or strong beats (4)
         const strong = level >= 4 ? (meter === 3 ? [0] : [0, 2]) : null;
@@ -202,14 +300,17 @@
             if (ev && ev.notes[0] > bn + 2) {
               ev.notes = [bn, ...ev.notes];
               ev.bassPc = mod(bn);
-            } else if (!ev) events.push({ t: tt, notes: [bn], dur: 1, bassPc: mod(bn), lhOnly: true });
+            } else if (!ev) events.push({ t: tt, notes: [bn], dur: Math.min(1, s.t + s.beats - tt), bassPc: mod(bn), lhOnly: true });
           }
         }
         events.sort((a, b) => a.t - b.t);
       }
     } else {
-      const lo = playerBass ? 60 : 55;
-      const hi = 72;
+      // Some blues charts call for a lower inversion, leaving room above
+      // the right hand for the band's extensions. Keep the two hands apart.
+      const low = !playerBass && entry.register === 'low';
+      const lo = playerBass ? 60 : low ? 52 : 55;
+      const hi = low ? 69 : 72;
       let prev = null;
       const voicings = segs.map((s) => {
         const v = KH.voice(KH.chordPcs(s.c, level), prev, lo, hi);
@@ -286,7 +387,7 @@
           if (!s) return;
           const r = mod(s.c.bass != null ? s.c.bass : s.c.root);
           let pc = r;
-          if (x.d === '5') pc = s.c.root + s.c.fifth;
+          if (x.d === '5' && Math.abs(s.t - x.t) > 1e-6) pc = s.c.root + s.c.fifth;
           if (x.d === '3') pc = s.c.root + (s.c.third || 4);
           if (x.d === '6') pc = s.c.root + 9;
           let m = 36 + mod(pc);
@@ -294,7 +395,7 @@
           if (x.d === 'a') {
             const ns = segAt(x.t + 1);
             const target = ns ? 36 + mod(ns.c.root) : 36 + r;
-            m = target + (Math.random() < 0.5 ? -1 : 1);
+            m = target + (target < m ? 1 : -1);
           }
           if (m < 33) m += 12;
           const nx = notes[i + 1];
@@ -302,7 +403,7 @@
           backing.push({ t: x.t, kind: 'bass', notes: [m], dur });
         });
       }
-      // chords from the band when the player is playing the melody
+      // The player and the band perform complementary parts of one chart.
       if (part === 'melody') {
         let prev = null;
         for (const s of segs) {
@@ -310,6 +411,10 @@
           prev = v;
           backing.push({ t: s.t, kind: 'pad', notes: v, dur: s.beats });
         }
+      } else if (melody.length) {
+        for (const note of melody) backing.push({ ...note, kind: 'lead' });
+      } else if (opts.accompaniment !== false) {
+        accompaniment(entry, style, segs, meter, backing);
       }
       backing.sort((a, b) => a.t - b.t);
     }
