@@ -34,6 +34,8 @@ for (const entry of KH.LIBRARY) {
   assert.equal(source.sha256, catalog[id].sha256, id);
   const s = KH.Midi.analyse(bytes, entry, source);
   const time = KH.songTimeline(s);
+  assert(s.guide.notes.length && s.guide.notes.every(n =>
+    n.channel !== 9 && n.program < 116 && n.vel >= 7 && n.m >= 21 && n.m <= 108), 'Guia de piano · ' + id);
   for (const note of s.ordered) {
     assert(note.dur > 0 && Math.abs(time.beat(time.at(note.t)) - note.t) < 1e-5, id);
   }

@@ -44,7 +44,7 @@ test('only the app can read listed, regular, unchanged MIDI files', t => {
   fs.mkdirSync(folder);
   const name = id => path.join(folder, id + '.mid');
   const data = Buffer.from('MThd-test');
-  const info = { source: 'Keys Hero', study: true, gain: 2.5, sha256: hash(data) };
+  const info = { source: 'Keys Hero', study: true, gain: 2.5, omitTracks: [3, 4, "5", null], sha256: hash(data) };
   fs.writeFileSync(name('verified'), data);
   fs.writeFileSync(name('other'), data);
   fs.symlinkSync(name('verified'), name('link'));
@@ -56,6 +56,7 @@ test('only the app can read listed, regular, unchanged MIDI files', t => {
   assert.deepEqual(Object.keys(request('catalog')).sort(), ['verified']);
   assert.equal(request('catalog').verified.study, true);
   assert.equal(request('catalog').verified.gain, 2.5);
+  assert.deepEqual(request('catalog').verified.omitTracks, [3, 4]);
   assert.deepEqual(Buffer.from(request('read', 'verified')), data);
   assert.equal(request('read', 'verified', page + '?other'), null);
   for (const id of ['link', '../other', 'other', 'missing', 'bad']) assert.equal(request('read', id), null);

@@ -71,7 +71,11 @@
     const groups = new Map();
     const notes = [];
     let first = Infinity, last = 0;
+    // The manifest identifies duplicate layers and non-musical setup tracks
+    // in a few reviewed files by index. Personal imports have no exclusions.
+    const omit = new Set(Array.isArray(options.omitTracks) ? options.omitTracks : []);
     for (const track of raw.tracks) {
+      if (omit.has(track.index)) continue;
       for (const note of track.notes) {
         // Karaoke files can put silent lyric markers on their own channel.
         // Never teach those as notes or wait through rows of muted markers.
@@ -98,7 +102,22 @@
         notes.push({ ...note, line: id, kind: 'midi' });
       }
     }
-    const playable = [...groups.values()].filter(g => g.channel !== 9 && g.notes.length);
+    // Reverse cymbals, telephone rings, applause and similar GM sound
+    // effects belong to the mix. Never turn them into piano prompts. Some
+    // sequencers also write inaudible setup notes with velocity 1–6.
+    const playable = [];
+    for (const group of groups.values()) {
+      if (group.channel === 9) continue;
+      const pitched = group.notes.filter(n => n.program < 119);
+      const audible = pitched.filter(n => n.vel >= 7 && n.m >= 12);
+      if (audible.length) playable.push({ ...group, program: audible[0].program, notes: audible });
+    }
+    // A genuinely pianissimo personal recording can be uniformly quiet.
+    // Retain it if there would otherwise be no pitched exercise at all.
+    if (!playable.length) for (const group of groups.values()) {
+      const quiet = group.notes.filter(n => n.channel !== 9 && n.program < 119);
+      if (quiet.length) playable.push({ ...group, program: quiet[0].program, notes: quiet });
+    }
     if (!playable.length) throw Error('O MIDI não contém uma parte com notas para tocar.');
     if (notes.length > 65000 || map.at(last) - map.at(first) > 1800) {
       throw Error('Escolha uma música com até 30 minutos e 65 mil notas.');
@@ -152,7 +171,10 @@
     const overlaps = ordered.reduce((sum, n) =>
       sum + (harmonicNote(n) ? Math.ceil(n.dur / width) + 1 : 0), 0);
     const canEstimate = overlaps > 0 && overlaps <= 1_000_000;
-    const guide = pianoGuide(playable, meter);
+    // Taiko, melodic toms and synth drums are still available to practise
+    // individually, but the automatic guide prefers the pitched ensemble.
+    const melodic = playable.filter(p => p.program < 116);
+    const guide = pianoGuide(melodic.length ? melodic : playable, meter);
     const meterName = signature.numerator + '/' + signature.denominator;
     return { id: entry.id, ordered, playable, guide, meter, meterName, time, length, bpm, total, intro, origin,
       study, canEstimate, excerpt: options.excerpt === true,
@@ -237,7 +259,7 @@
 
   // Infer the changing harmony from the actual accompanying instruments.
   // Sustained notes count in each window. Percussion never votes for a chord.
-  const harmonicNote = n => n.channel !== 9 && n.m >= 21 && n.m <= 108 && n.vel >= 12;
+  const harmonicNote = n => n.channel !== 9 && n.program < 116 && n.m >= 21 && n.m <= 108 && n.vel >= 12;
   function harmony(score, entry) {
     if (score.harmony) return score.harmony;
     if (score.canEstimate === false) return [];

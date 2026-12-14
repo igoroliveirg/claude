@@ -90,6 +90,27 @@ test('each study exports a distinct, bounded mix and a playable beginner part', 
   }
 });
 
+test('the guide ignores setup markers and effects while retaining the sound in the mix', () => {
+  const header = [77, 84, 104, 100, 0, 0, 0, 6, 0, 1, 0, 3, 0, 96];
+  const track = data => [77, 84, 114, 107, 0, 0, 0, data.length + 4, ...data, 0, 255, 47, 0];
+  const bytes = Uint8Array.from([...header,
+    ...track([0, 0x9f, 9, 3, 96, 0x8f, 9, 0]),
+    ...track([0, 0xc3, 126, 0, 0x93, 42, 120, 96, 0x83, 42, 0]),
+    ...track([96, 0x90, 60, 96, 96, 0x80, 60, 0])]);
+  const personal = KH.Midi.analyse(bytes, flor);
+  assert.equal(personal.ordered.length, 3);
+  assert.deepEqual(personal.playable.map(p => p.channel), [0]);
+  assert.deepEqual(personal.guide.notes.map(n => n.m), [60]);
+  const reviewed = KH.Midi.analyse(bytes, flor, { omitTracks: [0, 1] });
+  assert.deepEqual(reviewed.ordered.map(n => n.m), [60]);
+  assert.equal(reviewed.intro, .5);
+  const soft = bytes.slice();
+  // Very quiet performances still have a usable part.
+  soft[soft.length - 9] = 5;
+  const quiet = KH.Midi.analyse(soft, flor, { omitTracks: [0, 1] }).guide;
+  assert.deepEqual(quiet.notes.map(n => [n.m, n.vel]), [[60, 5]]);
+});
+
 test('the harmonic estimate distinguishes a short bass pickup from a held seventh', () => {
   const entry = { ...flor, key: 'Gm', sections: { A: 'Gm | Eb | D7' }, form: 'A' };
   const ordered = [];

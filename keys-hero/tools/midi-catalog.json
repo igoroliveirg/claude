@@ -1295,9 +1295,9 @@
     "gain": 3.081
   },
   "imagine-lennon": {
-    "sha256": "5f05d0b0ab7ff98c2719bf1e373e55377dd0fc39b0502f0f026cac418c225cf7",
-    "md5": "748838bf88921556099f6d70b4d62cbe",
-    "gain": 4.414
+    "sha256": "fc9862f83f310bd2dc8a37ab0a0e055e2611d067923a006dc1c64f2c7e2c051a",
+    "md5": "0fbfcc064de0bc95568e4fed6c8951ad",
+    "gain": 3.123
   },
   "in-the-mood": {
     "sha256": "92be3a8778de65e4893d3e965ab15b817952fa2230e7e7d9f4f55d3602373c1f",
@@ -1342,7 +1342,11 @@
   "itsy-bitsy-spider": {
     "sha256": "3a43821c5a7ece42c6834910d316fa8e39217724587f5ffc041b32a12611f88e",
     "md5": "76cfd673b384c4ead0f1e0acf4be7f97",
-    "gain": 4.031
+    "gain": 6.785,
+    "omitTracks": [
+      3,
+      4
+    ]
   },
   "ja-sei-namorar": {
     "sha256": "57aeace39d24048a4a5c602ae6aeafadcdb351182870129a4e214ca04eb3a531",
@@ -1643,7 +1647,14 @@
   },
   "memories-maroon-5": {
     "sha256": "7f1f5eab61cb42a41659d4e5725e244fcf2d3b78658cdc51802597deec4594ed",
-    "gain": 3.406,
+    "gain": 3.449,
+    "omitTracks": [
+      8,
+      9,
+      16,
+      17,
+      18
+    ],
     "source": "FreeMIDI",
     "url": "https://freemidi.org/download3-29665"
   },
@@ -2177,9 +2188,9 @@
     "gain": 5.802
   },
   "rock-around-the-clock-bill-haley": {
-    "sha256": "c3d8d647174268dbc6d29b0fa7827ea5f394c80f9d1f00d8d306e3e99bf423cb",
-    "md5": "ff2899d2e04aeb64f39b2c8c1e7d2cca",
-    "gain": 3.84
+    "sha256": "755624950715ec629e358d2604ff0da7f83a5f8b0015d889df7d73f434dc67c1",
+    "md5": "f255ab599d02c5f68febc25749ded5e1",
+    "gain": 2.604
   },
   "rockin-in-the-free-world-neil-young": {
     "sha256": "0921bd0d7f9100fb0ed30a99994a9b17404b2d2fdccdf2d08cf579e5e7d984b1",

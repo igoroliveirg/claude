@@ -16,6 +16,7 @@ module.exports = function midiFiles(app, ipcMain) {
       if (!stat?.isFile() || stat.size > 4 * 1024 * 1024) continue;
       catalog.set(id, { sha256: info.sha256, trimHolds: info.trimHolds === true, gain: info.gain,
         study: info.study === true, excerpt: info.excerpt === true, playbackBpm: info.playbackBpm,
+        omitTracks: Array.isArray(info.omitTracks) ? info.omitTracks.filter(Number.isInteger).slice(0, 256) : [],
         solo: info.solo === true, leadSheet: info.leadSheet === true, fromScore: info.fromScore === true,
         source: String(info.source || 'MIDI').slice(0, 80) });
     }
