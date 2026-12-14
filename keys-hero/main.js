@@ -19,7 +19,7 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   win.loadFile(path.join(__dirname, 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };
   });
 }
@@ -60,6 +60,7 @@ app.whenReady().then(() => {
         command('Favoritas', 'CmdOrCtrl+4', 'favorites'),
         command('Jam', 'CmdOrCtrl+5', 'jam'),
         command('Laboratório de acordes', 'CmdOrCtrl+6', 'lab'),
+        command('Memorizar acordes', 'CmdOrCtrl+7', 'memory'),
       ] },
       { role: 'windowMenu' },
       { role: 'help', submenu: [command('Atalhos', 'CmdOrCtrl+/', 'shortcuts')] },

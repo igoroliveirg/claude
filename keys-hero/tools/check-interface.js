@@ -28,7 +28,7 @@ async function checkInterface() {
   $('#back').click();
   check($('#nav-favorites').hasAttribute('aria-current'), 'Song did not return to Favorites');
 
-  for (const name of ['home', 'map', 'songs', 'import', 'settings', 'jam', 'lab']) {
+  for (const name of ['home', 'map', 'songs', 'import', 'settings', 'jam', 'memory', 'lab']) {
     show(name);
     checkLayout(name);
   }
@@ -39,6 +39,46 @@ async function checkInterface() {
     document.body.dispatchEvent(new KeyboardEvent('keyup', { key, code: 'Key' + key.toUpperCase(), bubbles: true }));
   }
   check($('#l-name').textContent === 'C' && !KH.Input.held.size, 'Chord changed on release');
+
+  // A single chord from the lab, hands-free MIDI, and a suspended review.
+  $('#l-memory').click();
+  check($('.mem-symbol')?.textContent === 'C', 'Wrong chord from the lab');
+  $('#mem-study').click();
+  check($('#mem-compare').textContent === 'Treinar C e Cm', 'Major/minor practice missing');
+  $('#mem-start').click();
+  checkLayout('recall');
+  check(!$('#mem-kb .target'), 'The prompt revealed a note before a hint');
+  const send = (down, notes) => {
+    for (const note of notes) KH.Input.onMessage({ id: 'virtual' }, { data: [down ? 144 : 128,note,90] });
+  };
+  const inversion = [64,67,72,84];
+  send(true,inversion);
+  send(false,inversion);
+  check(state.memory.progress.C?.hits === 1, 'A quick inverted C did not count');
+  $('#back').click();
+  $('#mem-start').click();
+  send(true,[60,63,67]);
+  send(false,[60,63,67]);
+  check(/Troque E♭ por E/.test($('#mem-status').textContent), 'Missing semitone correction');
+  const direct = [60,64,67];
+  send(true,direct);
+  send(false,direct);
+  check(state.memory.active.done[1].kind === 'guided', 'An error earned first-try credit');
+  $('#back').click();
+  $('#mem-start').click();
+  $('#mem-hint').click();
+  check(document.querySelectorAll('#mem-kb .target').length === 3, 'Missing chord hint');
+  check($('#mem-kb').getBoundingClientRect().bottom <= innerHeight + 1, 'Hint hides the piano');
+  $('#mem-pause').click();
+  send(true,direct);
+  send(false,direct);
+  check(state.memory.progress.C.attempts === 2, 'Notes counted during a pause');
+  $('#mem-continue').click();
+  for (const m of direct) document.querySelectorAll('#mem-kb .key')[m-48].click();
+  await new Promise(resolve => setTimeout(resolve, 1050));
+  check($('.mem-results') && !state.memory.active, 'Round did not finish');
+  check(state.memory.progress.C.hits === 1 && state.memory.progress.C.attempts === 3, 'Wrong recall score');
+  check($('.mem-results #mem-again').textContent.includes('Repetir'), 'No retry after a hint');
 
   let slides = 0;
   for (const [i, lesson] of KH.LESSONS.entries()) {
@@ -70,6 +110,7 @@ async function checkInterface() {
   for (const { id } of KH.LIBRARY) {
     if (id.startsWith('exemplo-')) continue;
     show('song', { id });
+    check($('#sg-memory'), 'Missing chord practice for ' + id);
     check($('#sg-wait') && $('#sg-play'), 'Missing practice controls for ' + id);
     songs++;
   }

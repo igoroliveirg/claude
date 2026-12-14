@@ -124,6 +124,12 @@
   // Lessons teach chords; every chord song you finish adds its chords too.
   const knownIds = () => {
     const ids = new Set(state.learned);
+    for (const [id, review] of Object.entries(state.memory?.progress || {})) {
+      const chord = KH.Recall.catalog.get(id);
+      if (review.stage > 0 && chord && ['', 'm', 'dim', 'aug'].includes(chord.type)) {
+        ids.add(KH.triadId(id));
+      }
+    }
     KH.LESSONS.forEach((l) => {
       if (lessonDone(l.id)) l.teaches.forEach((c) => ids.add(KH.triadId(c)));
     });
@@ -302,7 +308,7 @@
     };
   }
 
-  // ---------- DOM keyboard (lessons, Jam and the chord lab) ----------
+  // ---------- DOM keyboard (lessons, Jam, chord lab and recall) ----------
   function makeKeyboard(container, opts = {}) {
     const low = opts.low || KH.KEY_LOW;
     const high = opts.high || KH.KEY_HIGH;
@@ -334,20 +340,26 @@
       const fin = document.createElement('span');
       fin.className = 'fin';
       k.appendChild(fin);
-      k.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        k.setPointerCapture(e.pointerId);
-        KH.Audio.init();
-        KH.Input.noteOn(m, 100);
-      });
-      k.addEventListener('lostpointercapture', () => KH.Input.noteOff(m));
-      k.addEventListener('click', (e) => {
-        if (e.detail !== 0) return;
-        KH.Audio.init();
-        KH.Input.noteOn(m, 100);
-        setTimeout(() => KH.Input.noteOff(m), 300);
-      });
+      if (opts.pick) {
+        // In recall, single-pointer users build a chord one key at a time.
+        k.setAttribute('aria-pressed', 'false');
+        k.onclick = () => opts.pick(m);
+      } else {
+        k.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          k.setPointerCapture(e.pointerId);
+          KH.Audio.init();
+          KH.Input.noteOn(m, 100);
+        });
+        k.addEventListener('lostpointercapture', () => KH.Input.noteOff(m));
+        k.addEventListener('click', (e) => {
+          if (e.detail !== 0) return;
+          KH.Audio.init();
+          KH.Input.noteOn(m, 100);
+          setTimeout(() => KH.Input.noteOff(m), 300);
+        });
+      }
       keys.set(m, { k, lab, fin, black });
       el.appendChild(k);
     }
@@ -420,7 +432,7 @@
     let targets = new Set();
     let secondary = new Set();
     const api = {
-      set({ keys: t = [], keys2 = [], fingers = {}, labels = true, hands = [] } = {}) {
+      set({ keys: t = [], keys2 = [], fingers = {}, labels = true, hands = [], names = {} } = {}) {
         handShapes = hands || [];
         container.classList.toggle('show-hands', state.settings.hands && handShapes.length > 0);
         repaint();
@@ -430,13 +442,17 @@
           o.k.classList.toggle('target', targets.has(m));
           o.k.classList.toggle('second', secondary.has(m));
           const show = state.settings.labels && labels && (targets.has(m) || m % 12 === 0);
-          o.lab.textContent = show ? KH.noteName(m) : '';
+          o.lab.textContent = show ? names[m] || KH.noteName(m) : '';
           o.fin.textContent = state.settings.hands === false ? fingers[m] || '' : '';
         }
       },
-      pressed(notes) {
+      pressed(notes, extra = []) {
         const set = new Set(notes.map(KH.foldNote));
-        for (const [m, o] of keys) o.k.classList.toggle('down', set.has(m));
+        for (const [m, o] of keys) {
+          o.k.classList.toggle('down', set.has(m));
+          o.k.classList.toggle('extra', set.has(m) && extra.includes(mod12(m)));
+          if (opts.pick) o.k.setAttribute('aria-pressed', set.has(m));
+        }
       },
       destroy() {
         el.remove();
@@ -451,7 +467,7 @@
   const screens = {};
   const titles = {
     home: 'Hoje', map: 'Lições', songs: 'Biblioteca', favorites: 'Favoritas',
-    jam: 'Jam', lab: 'Laboratório de acordes', settings: 'Ajustes',
+    jam: 'Jam', lab: 'Laboratório de acordes', memory: 'Memorizar acordes', settings: 'Ajustes',
     import: 'Importar cifra', results: 'Resultado', song: 'Biblioteca',
   };
   const subtitle = (value) => { $('#view-subtitle').textContent = value; };
@@ -483,6 +499,7 @@
     $('#shortcuts').close();
     $('#midi-panel').hidePopover();
     $('#sidebar').classList.remove('open');
+    updateMemoryBadge();
     screens[name](el, arg);
     el.setAttribute('aria-label', $('#view-title').textContent || 'Tocar');
   }
@@ -492,7 +509,7 @@
   let padActions = {};
   const setPads = (a) => (padActions = a || {});
   KH.Input.on((ev) => {
-    if (ev.type === 'pad' && !$('#shortcuts').open) {
+    if (ev.type === 'pad' && !document.querySelector('dialog[open]')) {
       const fn = padActions[ev.pad];
       if (fn) fn();
     }
@@ -1447,8 +1464,21 @@
     setPads({ 3: () => show('home') });
   };
 
+  function updateMemoryBadge() {
+    const badge = $('#memory-due');
+    const now = Date.now();
+    const count = Object.values(state.memory?.progress || {}).filter(p => KH.Recall.due(p, now)).length;
+    badge.hidden = !count;
+    badge.textContent = count;
+    badge.title = count === 1 ? 'Um acorde para revisar' : count + ' acordes para revisar';
+  }
+
+  screens.memory = (el, arg) => KH.memoryScreen(el, arg, {
+    state, save, show, cleanup, makeKeyboard, onInput, setPads, subtitle, updateMemoryBadge, libAll,
+  });
+
   // SONG: choose part, level and key
-  screens.song = (el, { id, source = 'songs' }) => {
+  screens.song = (el, { id, source = 'songs', setup: initialSetup }) => {
     $('#view-title').textContent = titles[source];
     const back = () => show(source, { restore: true });
     const e = lib(id);
@@ -1456,7 +1486,7 @@
     const known = knownIds();
     const f = fit(e, known);
     const easyK = KH.easyTranspose(e, 1);
-    const setup = state.lastSetup[id] || { part: 'chords', level: 1, tr: f.missing.length === 0 ? f.k : easyK };
+    const setup = initialSetup || state.lastSetup[id] || { part: 'chords', level: 1, tr: f.missing.length === 0 ? f.k : easyK };
     let { part, level, tr } = setup;
     const render = () => {
       if (part === 'melody' && !e.melody) part = 'chords';
@@ -1516,6 +1546,7 @@
           ${chips ? `<section>
             <div class="section-head">
               <h3>Acordes <small>Clique para ouvir</small></h3>
+              ${part === 'chords' ? `<button class="btn ghost small" id="sg-memory">${icon('cards', 16)} Memorizar</button>` : ''}
               ${it.chords.some(c => !known.has(KH.triadId(c))) ? '<span class="new-key">Acorde novo</span>' : ''}
             </div>
             <div class="sg-chords">${chips}</div>
@@ -1544,6 +1575,11 @@
       };
       $('#sg-wait', el).onclick = () => start('wait');
       $('#sg-play', el).onclick = () => start('play');
+      const memory = $('#sg-memory', el);
+      if (memory) memory.onclick = () => show('memory', {
+        deck: KH.Recall.songDeck(it.chords, level, e.title),
+        origin: { screen: 'song', arg: { id, source, setup: { part, level, tr } } },
+      });
       const del = $('#sg-del', el);
       if (del) del.onclick = () => {
         if (!confirm('Apagar esta cifra?')) return;
@@ -1909,7 +1945,12 @@
         .map(([f,m]) => `<span><i>${f}</i> ${KH.noteName(m)} <small>${KH.FINGER_NAMES[f]}</small></span>`).join('') : '';
       $('#l-explain', el).innerHTML = `
         <div><h3>${KH.chordName(built.label)}</h3><p>${t.formula} · ${t.feel}</p></div>
-        <div class="fingers-txt" aria-label="Dedos da mão direita">${fingerTxt}</div>`;
+        <div class="fingers-txt" aria-label="Dedos da mão direita">${fingerTxt}</div>
+        <button class="btn small" id="l-memory">${icon('cards', 16)} Memorizar</button>`;
+      $('#l-memory', el).onclick = () => show('memory', {
+        deck: { kind: 'picked', ids: [KH.Recall.idFor(root, type)] },
+        origin: { screen: 'lab', arg: { ...arg, model: { root, type } } },
+      });
       if (sound) KH.Audio.play(built.notes, 1.2);
     };
     el.querySelectorAll('#l-roots .chip').forEach(btn => btn.onclick = () => {
@@ -1935,7 +1976,8 @@
         type = c.third === 3 ? (c.fifth === 6 ? 'dim' : 'm') : '';
       }
     }
-    showBuilt(!!arg?.chord);
+    if (arg?.model) ({ root, type } = arg.model);
+    showBuilt(!!arg?.chord && !arg.model);
     setPads({ 1: () => showBuilt(), 3: () => show(arg?.chord ? 'songs' : 'home', { restore: true }) });
   };
 
@@ -2032,11 +2074,13 @@
     renderOffset();
     offset.oninput = () => { S.offsetMs = offset.valueAsNumber; renderOffset(); save(); };
     $('#s-reset', el).onclick = () => {
-      if (!confirm('Apagar todo o progresso? Você perderá suas estrelas, sua sequência e os resultados das músicas e lições. Esta ação não pode ser desfeita.')) return;
+      if (!confirm('Apagar todo o progresso? Você perderá suas estrelas, sua sequência, as revisões de acordes e os resultados das músicas e lições. Esta ação não pode ser desfeita.')) return;
       state.progress = {};
       state.songs = {};
       state.tempo = {};
       state.learned = [];
+      delete state.memory;
+      updateMemoryBadge();
       state.daily = null;
       state.streak = { count: 0, last: null };
       save();
@@ -2069,7 +2113,9 @@
       ${row('W E T Y U', 'Teclas pretas')}
       ${row('Z / X', 'Descer ou subir uma oitava')}
       ${row('Espaço', 'Pausar ou continuar')}
-      ${row('Esc', 'Sair da música')}
+      ${row('Esc', 'Sair da música ou da rodada')}
+      ${row('?', 'Ver dica ao memorizar')}
+      ${row('← / →', 'Estudar a posição anterior ou seguinte')}
       <h3>AKAI MPK Mini</h3>
       ${row('Pad 1', 'Começar ou avançar')}
       ${row('Pad 2', 'Ouvir ou jogar no ritmo')}
@@ -2078,14 +2124,14 @@
       ${row('Knob 1', 'Volume')}
       <h3>Navegação</h3>
       ${row('⌘ F', 'Buscar na biblioteca')}
-      ${row('⌘ 1 – 6', 'Alternar entre as seções')}
+      ${row('⌘ 1 – 7', 'Alternar entre as seções')}
       ${row('⌥ ⌘ S', 'Alternar barra lateral')}
       ${row('⌘ ,', 'Abrir ajustes')}`;
     $('button', dialog).onclick = () => dialog.close();
     dialog.showModal();
   }
   function handleCommand(action) {
-    if ($('#shortcuts').open) return;
+    if (document.querySelector('dialog[open]')) return;
     if (current === 'game') {
       if (action === 'back') padActions[3]?.();
       return;
@@ -2138,7 +2184,7 @@
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') $('#sidebar').classList.remove('open');
       if (window.keysHeroMenu || (!e.metaKey && !e.ctrlKey)) return;
-      const nav = ['home','map','songs','favorites','jam','lab'];
+      const nav = ['home','map','songs','favorites','jam','lab','memory'];
       const action = { KeyF: 'search', Comma: 'settings', BracketLeft: 'back',
         KeyS: e.altKey ? 'sidebar' : null, Slash: 'shortcuts' }[e.code] || nav[Number(e.key) - 1];
       if (action) {
@@ -2147,6 +2193,7 @@
       }
     });
     window.keysHeroMenu?.listen(handleCommand);
+    window.addEventListener('focus', updateMemoryBadge);
     const unlock = () => {
       KH.Audio.init();
       KH.Input.initMIDI();

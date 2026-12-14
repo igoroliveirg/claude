@@ -68,14 +68,11 @@
   };
 
   // Portuguese name for a chord symbol: "Am" -> "Lá menor", "G/B" -> "Sol maior com baixo em Si".
-  const PC_OF = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-  const parsePc = (s) => {
+  const parseRootName = (s) => {
     const m = /^([A-G])([#b♯♭]?)/.exec(s);
     if (!m) return null;
-    let pc = PC_OF[m[1]];
-    if (m[2] === '#' || m[2] === '♯') pc++;
-    if (m[2] === 'b' || m[2] === '♭') pc--;
-    return { pc: mod12(pc), len: m[0].length };
+    const accidental = m[2] === '#' || m[2] === '♯' ? ' sustenido' : m[2] ? ' bemol' : '';
+    return { name: SOLFEGE[LETTER_PC[m[1]]] + accidental, len: m[0].length };
   };
   KH.chordName = function (label) {
     if (!label) return '';
@@ -86,23 +83,23 @@
       s = s.replace(/\s*\+\s*baixo$/, '');
     }
     const [main, slash] = s.split('/');
-    const r = parsePc(main);
+    const r = parseRootName(main);
     if (!r) return '';
     const suf = main.slice(r.len);
     const t = KH.CHORD_TYPES[suf];
     let out;
-    if (t) out = SOLFEGE[r.pc] + ' ' + t.short;
+    if (t) out = r.name + ' ' + t.short;
     else {
       // anything else (Brazilian cifra symbols, extensions): describe it
       const c = KH.parseChord && KH.parseChord(main);
       if (!c || !c.ok) return '';
       const q = c.third === 3 ? (c.fifth === 6 ? (c.seventh === 10 ? 'meio-diminuto' : 'diminuto') : 'menor') : c.third === 5 ? 'com 4ª suspensa' : c.third === 2 ? 'com 2ª suspensa' : c.fifth === 8 ? 'aumentado' : 'maior';
       const sev = c.seventh === 11 ? ' com sétima maior' : c.seventh === 10 && q !== 'meio-diminuto' ? ' com sétima' : c.seventh === 9 ? ' com sétima diminuta' : '';
-      out = SOLFEGE[r.pc] + ' ' + q + sev + (c.ext.length ? ' e tensões' : '');
+      out = r.name + ' ' + q + sev + (c.ext.length ? ' e tensões' : '');
     }
     if (slash) {
-      const b = parsePc(slash);
-      if (b) out += ' com baixo em ' + SOLFEGE[b.pc];
+      const b = parseRootName(slash);
+      if (b) out += ' com baixo em ' + b.name;
     }
     if (withBass) out += ' + baixo';
     return out;

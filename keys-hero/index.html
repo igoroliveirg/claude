@@ -7,6 +7,7 @@
   <meta name="claude:search" content="A playful keyboard and chord trainer in the style of a falling-notes rhythm game, made for a 25-key MIDI controller. Progressive lessons teach finding notes, triads, major and minor chords, the four-chord pop progression, inversions and seventh chords. Includes a practice mode that waits for you, a timed play mode with combos and stars, and a chord lab that names whatever you play.">
   <link rel="preload" as="image" href="assets/piano.jpg">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="memory.css">
 </head>
 <body>
   <aside id="sidebar" aria-label="Keys Hero">
@@ -22,6 +23,7 @@
       <h2>Estúdio</h2>
       <button id="nav-jam" data-nav="jam" data-icon="wave">Jam</button>
       <button id="nav-lab" data-nav="lab" data-icon="keys">Acordes</button>
+      <button id="nav-memory" data-nav="memory" data-icon="cards">Memorizar<span id="memory-due" hidden></span></button>
     </nav>
     <div class="sidebar-bottom">
       <button id="nav-shortcuts" data-icon="keyboard">Atalhos</button>
@@ -52,6 +54,7 @@
     <section class="screen" id="screen-import"></section>
     <section class="screen" id="screen-jam"></section>
     <section class="screen" id="screen-lab"></section>
+    <section class="screen" id="screen-memory"></section>
     <section class="screen" id="screen-settings"></section>
   </main>
   <dialog id="shortcuts" aria-labelledby="shortcuts-title"></dialog>
@@ -71,6 +74,8 @@
   <script src="js/game.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/covers.js"></script>
+  <script src="js/recall.js"></script>
+  <script src="js/memory.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

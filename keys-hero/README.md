@@ -1,6 +1,6 @@
 # Keys Hero para Mac
 
-Aprenda teclado com 12 lições, uma biblioteca de 559 músicas e um laboratório de acordes. Conecte um controlador MIDI, use as teclas do Mac ou toque no piano da tela. O som do piano, a banda e as ilustrações estão incluídos no app.
+Aprenda teclado com 12 lições, uma biblioteca de 559 músicas, um laboratório de acordes e rodadas de memorização. Conecte um controlador MIDI, use as teclas do Mac ou toque no piano da tela. O som do piano, a banda e as ilustrações estão incluídos no app.
 
 ![Hoje mostra a próxima lição, o treino do dia e uma seleção de músicas](docs/today.png)
 
@@ -28,6 +28,14 @@ Na **Biblioteca**, busque uma música ou artista, escolha o nível e ajuste o to
 
 Em **Jam**, escolha uma progressão, um ritmo e um andamento. Improvise nas teclas destacadas e use **Gravar** para ouvir o que tocou. Em **Acordes**, monte um acorde ou toque as notas para identificar o que acabou de tocar.
 
+## Memorizar acordes
+
+Abra **Memorizar** com `⌘7`. Comece com C, G, Am e F. Em **Estudar posições**, ouça cada acorde e veja onde colocar os dedos. Depois, escolha **Começar rodada** e tente tocar de memória. O treino aceita inversões e outras oitavas. Sem controlador MIDI, use as teclas do Mac ou clique nas notas para montar o acorde.
+
+Ao terminar, repita os acordes difíceis ou pratique uma das músicas sugeridas. O **Histórico** mostra os acertos de primeira, o tempo típico e as próximas revisões. Você também pode escolher **Memorizar** em uma música ou no laboratório de acordes.
+
+[Ver o treino, as posições e as pesquisas](docs/memorizar.md)
+
 ## Controles
 
 | Teclado do Mac | Ação |
@@ -35,8 +43,9 @@ Em **Jam**, escolha uma progressão, um ritmo e um andamento. Improvise nas tecl
 | `A S D F G H J K` | Teclas brancas, de Dó a Dó |
 | `W E T Y U` | Teclas pretas |
 | `Z` / `X` | Descer ou subir uma oitava |
-| `Espaço` / `Esc` | Pausar ou retomar / sair da música |
-| `⌘ F` / `⌘ 1` a `⌘ 6` | Buscar / alternar entre as seções |
+| `Espaço` / `Esc` | Pausar ou retomar / sair da música ou da rodada |
+| `?` / `←` / `→` | Ver dica na rodada / alternar posições no estudo |
+| `⌘ F` / `⌘ 1` a `⌘ 7` | Buscar / alternar entre as seções |
 | `⌘ [` / `⌥ ⌘ S` | Voltar / mostrar ou ocultar a barra lateral |
 | `⌘ ,` / `⌘ /` | Ajustes / atalhos |
 
@@ -44,7 +53,7 @@ Conecte o **AKAI MPK Mini** por USB. A barra superior mostra a entrada MIDI e pe
 
 | MPK Mini | Ação |
 | --- | --- |
-| Pad 1 | Começar ou avançar |
+| Pad 1 | Começar, avançar ou ver a dica em Memorizar |
 | Pad 2 | Ouvir, jogar no ritmo ou gravar no Jam |
 | Pad 3 | Pausar ou continuar |
 | Pad 4 | Voltar |
@@ -74,11 +83,12 @@ codesign --verify --deep --strict "$app"
 open "$app"
 ```
 
-Para verificar a interface, execute `./node_modules/.bin/electron tools/check-interface.js`. O teste abre uma janela oculta de 900 × 620, sem som e sem acesso ao seu histórico. Verifica a navegação, o reconhecimento de acordes, os controles de treino, todas as etapas das lições e as páginas da biblioteca.
+Execute `npm test` para verificar as 144 formas de acorde, as revisões, a escolha dos desafios e a interface. O teste de interface abre uma janela oculta de 900 × 620, sem som e sem acesso ao seu histórico. Verifica a navegação, o reconhecimento de acordes, os controles de treino, uma rodada com dicas e pausas, todas as etapas das lições e as páginas da biblioteca.
 
 ## Código e créditos
 
 - [Janela e menus](main.js) e [ponte de comandos](preload.js) integram a interface ao macOS. [Estilos](style.css), [ícones](js/ui.js) e [telas](js/app.js) usam HTML, CSS e JavaScript.
+- [Agenda de revisão e reconhecimento](js/recall.js), [telas de memorização](js/memory.js) e [estilos e ilustrações dos cartões](memory.css).
 - [Lições](js/lessons.js), [motor do jogo](js/game.js), [entrada MIDI](js/input.js), [detecção de acordes](js/music.js) e [áudio](js/audio.js) controlam o treino.
 - [Biblioteca](js/library/) e [arranjador](js/arrange.js) combinam progressões de acordes e melodias de domínio público. Rode `npm run build:library` depois de alterar os dados. [Importação de cifras](js/cifra.js) processa a letra e os acordes localmente.
 - [Mãos 3D](src/hands3d.js) usam Three.js e cinemática inversa. Os modelos foram adaptados no Blender a partir de WebXR Input Profiles, *generic-hand* (MIT, © 2019 Amazon, [licença](models/LICENSE-hands.md)). Rode `npm run build:hands` ao alterar o código ou os modelos. Sem WebGL, o app usa as [mãos 2D](js/hands.js).
