@@ -925,7 +925,11 @@
   "fixacao": {
     "sha256": "d35e57d006264dc114e082709fc885e0ee4786ebfea8b6faad53d8884b4f0335",
     "md5": "c47232fc8e39f28ee295169d57cf4846",
-    "gain": 1.349
+    "gain": 1.347,
+    "drumMap": {
+      "90": 69,
+      "92": 70
+    }
   },
   "flor-de-lis": {
     "sha256": "85f12f4c9c7195fd2f5cd3e738efcb7885982a2640ee4244c008ebd2b5831e0f",
@@ -2135,7 +2139,11 @@
   "rapunzel-daniela-mercury": {
     "sha256": "76afaf637e2c0a230dd58f749b83e32b00c98c01a895a5a7a161c72e50302a04",
     "md5": "bbb533c10777775ae61238be14ccc136",
-    "gain": 1.492
+    "gain": 1.363,
+    "drumMap": {
+      "91": 41,
+      "92": 38
+    }
   },
   "raridade": {
     "sha256": "94715024ce17c67e3aa35aba460b639f02d55f75b3af4e8ab051d48aee6ad616",
@@ -2348,7 +2356,11 @@
   "solar": {
     "sha256": "66d397f86c05413ea930ff0a63e776dbbd3b7d4d2708ff523d18d201b2d44554",
     "md5": "c0916d965aca18cf7f9e45ba62fa7488",
-    "gain": 6.083
+    "gain": 6.074,
+    "drumMap": {
+      "107": 38,
+      "108": 40
+    }
   },
   "somebody-that-i-used-to-know": {
     "sha256": "2c1fe8de529fa294299442296d9dd56d30a5706c63b394d5490cd6763f0d54ef",

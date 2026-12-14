@@ -32,7 +32,11 @@ for (const entry of KH.LIBRARY) {
   const bytes = fs.readFileSync(file);
   assert.equal(hash(bytes), source.sha256, id);
   assert.equal(source.sha256, catalog[id].sha256, id);
+  assert.deepEqual(source.drumMap, catalog[id].drumMap, id);
   const s = KH.Midi.analyse(bytes, entry, source);
+  for (const [key, sample] of Object.entries(source.drumMap || {})) {
+    assert(s.ordered.some(n => n.channel === 9 && n.m === Number(key) && n.drumKey === sample), id);
+  }
   const time = KH.songTimeline(s);
   assert(s.guide.notes.length && s.guide.notes.every(n =>
     n.channel !== 9 && n.program < 116 && n.vel >= 7 && n.m >= 21 && n.m <= 108), 'Guia de piano · ' + id);
@@ -58,7 +62,7 @@ for (const entry of KH.LIBRARY) {
   rows.push({ id, title, artist, seconds: Math.round(s.total - s.intro), bpm: s.bpm, parts: s.playable.length,
     study: s.study, fromScore: !!source.fromScore, excerpt: !!source.excerpt, solo: !!source.solo,
     leadSheet: !!source.leadSheet, source: source.source, url: source.page || source.url,
-    suggestion: source.suggestion });
+    adaptedDrums: !!source.drumMap, suggestion: source.suggestion });
 }
 assert(rows.length, 'Nenhum MIDI do catálogo instalado');
 const studies = rows.filter(s => s.study).length;

@@ -44,7 +44,8 @@ test('only the app can read listed, regular, unchanged MIDI files', t => {
   fs.mkdirSync(folder);
   const name = id => path.join(folder, id + '.mid');
   const data = Buffer.from('MThd-test');
-  const info = { source: 'Keys Hero', study: true, gain: 2.5, omitTracks: [3, 4, "5", null], sha256: hash(data) };
+  const info = { source: 'Keys Hero', study: true, gain: 2.5, omitTracks: [3, 4, '5', null],
+    drumMap: { 38: 35, 92: 38, 93: -2, 94: '38', 95: 108, 290: 69 }, sha256: hash(data) };
   fs.writeFileSync(name('verified'), data);
   fs.writeFileSync(name('other'), data);
   fs.symlinkSync(name('verified'), name('link'));
@@ -57,6 +58,7 @@ test('only the app can read listed, regular, unchanged MIDI files', t => {
   assert.equal(request('catalog').verified.study, true);
   assert.equal(request('catalog').verified.gain, 2.5);
   assert.deepEqual(request('catalog').verified.omitTracks, [3, 4]);
+  assert.deepEqual(request('catalog').verified.drumMap, { 92: 38 });
   assert.deepEqual(Buffer.from(request('read', 'verified')), data);
   assert.equal(request('read', 'verified', page + '?other'), null);
   for (const id of ['link', '../other', 'other', 'missing', 'bad']) assert.equal(request('read', id), null);
@@ -69,11 +71,12 @@ test('only the app can read listed, regular, unchanged MIDI files', t => {
 test('the local report labels partial scores, escapes file data and allows only web source links', () => {
   const report = require('./midi-report')([
     { id: 'a', title: '<script>x</script>', artist: "D'Água", seconds: 91, bpm: 120, parts: 3,
-      fromScore: true, excerpt: true, source: 'Fonte', url: 'javascript:alert(0)' },
+      fromScore: true, excerpt: true, adaptedDrums: true, source: 'Fonte', url: 'javascript:alert(0)' },
     { id: 'b', title: 'Exercício', seconds: 32, bpm: 90, parts: 1, study: true,
       source: 'Keys Hero', suggestion: 'https://example.org/page' },
   ]);
   assert(report.includes('Trecho da partitura'));
+  assert(report.includes('Percussão adaptada'));
   assert(report.includes('MIDI de estudo'));
   assert(report.includes('1:31'));
   assert(report.includes('https://example.org/page'));
@@ -92,6 +95,10 @@ test('every shipped title has one catalog entry and studies reproduce the review
     assert(!seen.has(r.sha256), entry.id);
     seen.add(r.sha256);
     assert(r.gain >= .25 && r.gain <= 32);
+    for (const [key, sample] of Object.entries(r.drumMap || {})) {
+      assert(Number.isInteger(+key) && +key >= 88 && +key <= 127, entry.id);
+      assert(Number.isInteger(sample) && sample >= 35 && sample <= 87, entry.id);
+    }
     if (r.study) assert.equal(hash(writeStudy(entry)), r.sha256, entry.id);
     else if (r.md5) assert.match(r.md5, /^[0-9a-f]{32}$/);
     else assert(r.source && /^https?:\/\//.test(r.url), entry.id);

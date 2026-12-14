@@ -90,6 +90,21 @@ test('each study exports a distinct, bounded mix and a playable beginner part', 
   }
 });
 
+test('an extended drum key keeps its timing and velocity without touching a matching piano key', () => {
+  const bytes = Uint8Array.from([77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
+    77, 84, 114, 107, 0, 0, 0, 20,
+    0, 0x90, 92, 85, 24, 0x99, 92, 97, 48, 0x89, 92, 0, 24, 0x80, 92, 0, 0, 255, 47, 0]);
+  const personal = KH.Midi.analyse(bytes, flor);
+  assert(personal.ordered.every(n => n.drumKey == null));
+  for (const sample of [38, 70]) {
+    const s = KH.Midi.analyse(bytes, flor, { drumMap: { 92: sample } });
+    const { song } = KH.Midi.play(flor, s, 'midi', 1, 2);
+    assert.equal(song.backing[0].drumKey, undefined);
+    const hit = song.backing[1];
+    assert.deepEqual([hit.m, hit.vel, hit.t, hit.dur, hit.drumKey], [92, 97, .25, .5, sample]);
+  }
+});
+
 test('the guide ignores setup markers and effects while retaining the sound in the mix', () => {
   const header = [77, 84, 104, 100, 0, 0, 0, 6, 0, 1, 0, 3, 0, 96];
   const track = data => [77, 84, 114, 107, 0, 0, 0, data.length + 4, ...data, 0, 255, 47, 0];

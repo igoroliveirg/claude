@@ -67,6 +67,22 @@ test('the same MIDI drum key uses the selected kit and falls back for an unknown
   assert.equal(ctx.sources[4].buffer, ctx.sources[0].buffer);
 });
 
+test('file-specific substitutes play through the selected kit without remapping other files', async () => {
+  for (const [m, drumKey, program] of [[108, 40, 40], [92, 70, 0], [92, 38, 0]]) {
+    const ctx = new Context(), dest = new Node('destination');
+    const raw = { m, channel: 9, vel: 75, program };
+    assert.equal(await KH.GM.prepare(ctx, [raw]), false);
+    const mapped = { ...raw, drumKey };
+    assert(await KH.GM.prepare(ctx, [mapped]));
+    assert(KH.GM.play(ctx, dest, mapped, 2, .3));
+    assert(KH.GM.play(ctx, dest, { ...raw, m: drumKey }, 2, .3));
+    assert.equal(ctx.sources[0].buffer, ctx.sources[1].buffer);
+    assert.equal(ctx.sources[0].started.rate, ctx.sources[1].started.rate);
+    assert.equal(KH.GM.play(ctx, dest, raw, 2, .3), false);
+    assert.equal(mapped.m, m);
+  }
+});
+
 test('XG soft kick, soft snare and brush share the intended GM samples', async () => {
   const ctx = new Context(), dest = new Node('destination');
   for (const [key, kit, mapped] of [[33, 0, 35], [31, 0, 38], [26, 40, 40]]) {

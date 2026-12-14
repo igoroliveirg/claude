@@ -31,6 +31,9 @@ https://colinraffel.com/publications/thesis.pdf
 The selected files are unmodified. The player adjusts playback volume and
 repairs excessive unclosed notes only for entries flagged in sources.json.
 It skips explicitly flagged duplicate layers and non-musical tracks.
+For Solar, Fixação and Rapunzel, the player approximates percussion sounds
+outside the sound bank using the per-file drumMap in sources.json. It
+preserves the original MIDI files, timing and note velocities.
 Individual works and arrangements may have different rights holders.
 
 Weimar Jazz Database / Jazzomat Research Project

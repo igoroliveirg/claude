@@ -14,7 +14,12 @@ module.exports = function midiFiles(app, ipcMain) {
       if (!/^[a-z0-9-]{1,100}$/.test(id) || !/^[a-f0-9]{64}$/.test(info?.sha256)) continue;
       const stat = fs.lstatSync(path.join(root, id + '.mid'), { throwIfNoEntry: false });
       if (!stat?.isFile() || stat.size > 4 * 1024 * 1024) continue;
-      catalog.set(id, { sha256: info.sha256, trimHolds: info.trimHolds === true, gain: info.gain,
+      const drumMap = {};
+      for (let key = 88; key <= 127; key++) {
+        const sample = info.drumMap?.[key];
+        if (Number.isInteger(sample) && sample >= 35 && sample <= 87) drumMap[key] = sample;
+      }
+      catalog.set(id, { sha256: info.sha256, trimHolds: info.trimHolds === true, gain: info.gain, drumMap,
         study: info.study === true, excerpt: info.excerpt === true, playbackBpm: info.playbackBpm,
         omitTracks: Array.isArray(info.omitTracks) ? info.omitTracks.filter(Number.isInteger).slice(0, 256) : [],
         solo: info.solo === true, leadSheet: info.leadSheet === true, fromScore: info.fromScore === true,

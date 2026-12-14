@@ -99,7 +99,13 @@
         first = Math.min(first, note.t);
         last = Math.max(last, note.t + note.dur);
         groups.get(id).notes.push(note);
-        notes.push({ ...note, line: id, kind: 'midi' });
+        const event = { ...note, line: id, kind: 'midi' };
+        // Only a reviewed file can assign a substitute sample to a note
+        // above the drum bank. Keep the source pitch and dynamics intact.
+        if (note.channel === 9 && note.m > 87 && options.drumMap?.[note.m] != null) {
+          event.drumKey = options.drumMap[note.m];
+        }
+        notes.push(event);
       }
     }
     // Reverse cymbals, telephone rings, applause and similar GM sound

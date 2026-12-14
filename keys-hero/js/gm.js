@@ -93,7 +93,11 @@
   // MIDI key in the score and make this substitution only for the sampler.
   const xgDrums = [86, 87, 27, 28, 29, 30, 39, 32, 33, 34, 33, 34, 38, 40, 39, 40, 38, 85, 38, 31, 35, 37];
   function instrument(event) {
-    if (event.channel !== 9 || event.m >= 35 || event.m < 13) return event;
+    if (event.channel !== 9) return event;
+    if (event.m > 87 && Number.isInteger(event.drumKey) && event.drumKey >= 35 && event.drumKey <= 87) {
+      return { ...event, m: event.drumKey };
+    }
+    if (event.m >= 35 || event.m < 13) return event;
     // The bank has no conflicting GS sounds for the two low brush keys.
     const brush = event.m === 25 || event.m === 26;
     if (!brush && !event.xgDrums) return event;

@@ -283,8 +283,14 @@ async function checkInterface() {
 
 async function run() {
   await app.whenReady();
-  // The isolated test process does not read a real profile's MIDI directory.
-  require('electron').ipcMain.on('midi:catalog', event => { event.returnValue = {}; });
+  const audio = process.argv.includes('--midi-audio');
+  const { ipcMain } = require('electron');
+  // Only the opt-in audio check reads the installed Mac arrangements. Both
+  // checks run in memory and leave saved progress and personal imports alone.
+  if (audio) {
+    const root = path.join(app.getPath('appData'), 'Keys Hero');
+    require('../midi-files')({ getPath: () => root }, ipcMain);
+  } else ipcMain.on('midi:catalog', event => { event.returnValue = {}; });
   app.dock?.hide();
   const window = new BrowserWindow({
     show: false, width: 900, height: 620, useContentSize: true,
@@ -302,7 +308,8 @@ async function run() {
   contents.session.setPermissionCheckHandler(() => false);
   contents.session.setPermissionRequestHandler((_wc, _type, respond) => respond(false));
   await window.loadFile(path.resolve(__dirname, '../index.html'));
-  console.log(await contents.executeJavaScript(`(${checkInterface.toString()})()`));
+  const check = audio ? require('./check-midi-audio') : checkInterface;
+  console.log(await contents.executeJavaScript(`(${check.toString()})()`));
   if (errors.length) throw new Error(errors.join('\n'));
 }
 

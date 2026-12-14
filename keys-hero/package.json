@@ -1,7 +1,7 @@
 {
   "name": "keys-hero",
   "productName": "Keys Hero",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Lições de teclado, treino de acordes e prática com MIDI no Mac",
   "main": "main.js",
   "private": true,

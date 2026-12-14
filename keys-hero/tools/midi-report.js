@@ -35,7 +35,7 @@ module.exports = function midiReport(entries) {
     const source = r.study && r.url ? 'Referência do estudo' : r.source;
     return `<tr data-kind="${flags.join(' ')}">
       <td><a class="title" href="./${encodeURIComponent(r.id)}.mid" download>${escape(r.title)}</a><small>${escape(r.artist)}</small></td>
-      <td>${version(r)}${r.suggestion ? '<small>' + link(r.suggestion, 'Ver sugestão') + '</small>' : ''}</td>
+      <td>${version(r)}${r.adaptedDrums ? '<small>Percussão adaptada</small>' : ''}${r.suggestion ? '<small>' + link(r.suggestion, 'Ver sugestão') + '</small>' : ''}</td>
       <td class="num">${time(r.seconds)}</td>
       <td class="num">${r.bpm}</td>
       <td class="num">${r.parts}</td>
