@@ -12,6 +12,13 @@ async function checkInterface() {
   const $ = selector => document.querySelector(selector);
   const check = (ok, message) => { if (!ok) throw new Error(message); };
   const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  const until = async (predicate, message) => {
+    const deadline = performance.now() + 6000;
+    while (!predicate()) {
+      check(performance.now() < deadline, message);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  };
   const checkLayout = name => {
     const view = $('.screen.active');
     check(view.scrollWidth <= view.clientWidth + 1, name + ' overflows the window');
@@ -51,6 +58,10 @@ async function checkInterface() {
   const send = (down, notes) => {
     for (const note of notes) KH.Input.onMessage({ id: 'virtual' }, { data: [down ? 144 : 128,note,90] });
   };
+  send(true,[60,64]);
+  window.dispatchEvent(new Event('blur'));
+  check(!$('.mem-pause').hidden && !state.memory.active.assisted, 'Blur graded a partial chord');
+  $('#mem-continue').click();
   const inversion = [64,67,72,84];
   send(true,inversion);
   send(false,inversion);
@@ -75,10 +86,62 @@ async function checkInterface() {
   check(state.memory.progress.C.attempts === 2, 'Notes counted during a pause');
   $('#mem-continue').click();
   for (const m of direct) document.querySelectorAll('#mem-kb .key')[m-48].click();
-  await new Promise(resolve => setTimeout(resolve, 1050));
-  check($('.mem-results') && !state.memory.active, 'Round did not finish');
+  await until(() => $('.mem-results') && !state.memory.active, 'Round did not finish');
   check(state.memory.progress.C.hits === 1 && state.memory.progress.C.attempts === 3, 'Wrong recall score');
   check($('.mem-results #mem-again').textContent.includes('Repetir'), 'No retry after a hint');
+
+  check(state.streak.count === 1 && $('.day-award'), 'Completed recall did not earn a day');
+  $('.day-award').click();
+  check(document.querySelectorAll('.week-days button:enabled').length === 1, 'Wrong number of records');
+  $('.week-days button:enabled').click();
+  check($('#week-playing').textContent.includes('Memorizar'), 'Wrong record');
+  $('.week-sheet .icon-button').click();
+
+  show('home');
+  $('#go-echo').click();
+  checkLayout('Echo');
+  const phase = value => $('.echo-play')?.dataset.phase === value;
+  send(true, [60]);
+  send(false, [60]);
+  check(!state.practice.active.step, 'Playing during a demonstration counted');
+  $('#eco-pause').click();
+  check(phase('paused') && $('.echo-main').inert, 'Pause failed');
+  $('#eco-resume').click();
+  await until(() => phase('respond'), 'Echo was not ready');
+  check($('#eco-kb .target') && $('#eco-pattern').textContent.includes('?'), 'Missing first-note reference');
+  send(true, [60]);
+  send(false, [60]);
+  send(true, [61]);
+  send(false, [61]);
+  check($('#eco-status').textContent.includes('Ré (D)'), 'Correction must connect solfège to piano labels');
+  check($('#eco-status').textContent.includes('Suba meio tom'), 'Missing correction');
+  check(state.practice.active.assisted, 'Assistance was not saved');
+  $('#back').click();
+  $('#nav-echo').click();
+  await until(() => phase('respond'), 'Echo did not resume');
+  check(state.practice.active.step === 1 && $('#eco-tip').disabled, 'Resume forgot the last note or assistance');
+  document.querySelectorAll('#eco-kb .key')[62-48].click();
+  const active = state.practice.active;
+  check(phase('right') && active.calls[3].retry && !active.results[0].clean, 'Missing second chance');
+  check($('#eco-count').textContent === 'Trecho 1 de 3', 'Echo count jumped ahead');
+  check($('#eco-kb').getBoundingClientRect().bottom <= innerHeight + 1, 'Echo hides the piano');
+  for (let index=1; index<4; index++) {
+    await until(() => phase('respond'), 'No response period for phrase ' + (index+1));
+    check(active.index === index, 'Wrong exercise after retry');
+    check(!$('#eco-tip').disabled, 'The guide was carried into the next phrase');
+    for (const chord of active.calls[index].phrase) {
+      send(true, chord.notes);
+      send(false, chord.notes);
+    }
+    check(phase('right'), 'Valid MIDI phrase was rejected');
+  }
+  await until(() => $('.echo-recap'), 'Missing round summary');
+  check(!state.practice.active && state.practice.echoes === 1, 'Finished game was not cleared');
+  check(active.results[3].recovered && $('.echo-done p').textContent.includes('2 de 3'), 'Recovery earned first-try credit');
+  check(!$('.day-award') && state.streak.count === 1, 'Second activity earned another day');
+  check(!state.daily.tasks.some(t => t.done), 'Unrelated song was marked complete');
+  $('#eco-done').click();
+  check($('#screen-home.active'), 'Round summary did not return home');
 
   let slides = 0;
   for (const [i, lesson] of KH.LESSONS.entries()) {
@@ -88,6 +151,24 @@ async function checkInterface() {
       check($('#s-title').textContent === slide.title, name + ' has incorrect content');
       checkLayout(name);
       check($('#next').getBoundingClientRect().bottom <= innerHeight + 1, name + ' hides the Next button');
+      if (slide.tryIt) {
+        const buttons = document.querySelectorAll('#s-kb .key');
+        for (const step of slide.tryIt) {
+          if (lesson.id === 'c-major') {
+            for (const m of [60,63,67]) buttons[m-48].click();
+            check($('#s-detect').textContent.includes('Troque E♭ por E'), 'No guidance on a wrong third');
+            buttons[64-48].click();
+            check(!$('#next.success'), 'Extra pitch accepted');
+            buttons[63-48].click();
+          } else if (step.notes.length > 1) {
+            for (const m of step.notes) buttons[m-48].click();
+          } else {
+            send(true, step.notes);
+            send(false, step.notes);
+          }
+        }
+        check($('#next.success'), name + ' could not be played');
+      }
       $('#next').click();
       slides++;
     }
@@ -131,10 +212,15 @@ async function run() {
     },
   });
   const contents = window.webContents;
+  const errors = [];
+  contents.on('console-message', event => {
+    if (event.level === 'error') errors.push(event.message);
+  });
   contents.session.setPermissionCheckHandler(() => false);
   contents.session.setPermissionRequestHandler((_wc, _type, respond) => respond(false));
   await window.loadFile(path.resolve(__dirname, '../index.html'));
   console.log(await contents.executeJavaScript(`(${checkInterface.toString()})()`));
+  if (errors.length) throw new Error(errors.join('\n'));
 }
 
 run().then(() => app.exit(0), error => {

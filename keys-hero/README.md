@@ -1,17 +1,17 @@
 # Keys Hero para Mac
 
-Aprenda teclado com 12 lições, uma biblioteca de 559 músicas, um laboratório de acordes e rodadas de memorização. Conecte um controlador MIDI, use as teclas do Mac ou toque no piano da tela. O som do piano, a banda e as ilustrações estão incluídos no app.
+Aprenda teclado com 12 lições, 559 músicas, um laboratório de acordes, rodadas de memorização e um jogo de ouvido. Conecte um controlador MIDI, use as teclas do Mac ou toque no piano da tela. O som do piano, a banda e as ilustrações estão incluídos no app.
 
-![Hoje mostra a próxima lição, o treino do dia e uma seleção de músicas](docs/today.png)
+![Hoje mostra a próxima lição, o Eco musical, o treino do dia e uma seleção de músicas](docs/today.png)
 
 [Ver a biblioteca](docs/library.png) · [Acompanhar uma lição](docs/lesson.png) · [Explorar acordes no modo escuro](docs/chords.png)
 
 ## Seu primeiro treino
 
 1. Abra **Hoje** e escolha **Começar lição**. Encontre o Dó à esquerda de um par de teclas pretas. No Mac, pressione `A`.
-2. Use **Ouvir** para escutar as notas de cada etapa. Os números sobre as mãos indicam os dedos, do polegar (1) ao mínimo (5).
+2. Use **Ouvir** para escutar as notas de cada etapa. Os números sobre as mãos indicam os dedos, do polegar (1) ao mínimo (5). Nos exercícios de acordes, toque as notas juntas ou clique em cada tecla para montar o acorde. Clique outra vez para soltar uma nota.
 3. Em **Treino**, a música espera você acertar. Em **Jogar com a banda**, acompanhe o ritmo para ganhar estrelas. Complete o treino ou consiga uma estrela em uma música para liberar a próxima lição.
-4. Depois de tocar, ouça sua versão e reveja os trechos mais difíceis. Com o tempo adaptativo ativo, as músicas da biblioteca começam a 80% e aceleram conforme você avança.
+4. Depois de tocar, ouça sua versão. Se errar uma passagem, escolha **Revisar erros no Eco** para praticá-la antes de tocar a música inteira de novo. Com o tempo adaptativo ativo, as músicas da biblioteca começam a 80% e aceleram conforme você avança.
 
 ![Treino de Dó maior com notas coloridas, indicações dos dedos e teclas do Mac](docs/play.png)
 
@@ -27,6 +27,20 @@ Aprenda teclado com 12 lições, uma biblioteca de 559 músicas, um laboratório
 Na **Biblioteca**, busque uma música ou artista, escolha o nível e ajuste o tom. Selecione **Só acordes que sei** para ver as músicas que você já consegue acompanhar. Clique no coração para salvar uma faixa em **Favoritas**.
 
 Em **Jam**, escolha uma progressão, um ritmo e um andamento. Improvise nas teclas destacadas e use **Gravar** para ouvir o que tocou. Em **Acordes**, monte um acorde ou toque as notas para identificar o que acabou de tocar.
+
+## Eco musical
+
+Abra **Hoje → Eco musical** ou pressione `⌘8`. Escute três trechos curtos e responda no piano. O jogo dá a primeira nota, apaga as pistas aos poucos e aceita acordes em outras oitavas ou inversões. **Ouvir de novo** repete o trecho mais devagar. **Ver dica** mostra as notas e a posição da mão. Se o som do app estiver desligado, acompanhe a sequência nas teclas.
+
+Ao acertar um trecho no Eco, escolha **Treinar a música**. O resultado mostra quando você acertou a passagem na música inteira.
+
+[Conheça o jogo, veja as telas e consulte as pesquisas](docs/eco-musical.md)
+
+### Minha semana
+
+O primeiro exercício concluído no dia rende um disco. Termine uma música em **Treino**, consiga ao menos uma estrela em **Jogar** ou complete uma rodada de **Eco musical** ou **Memorizar** tocando os exercícios. Pular todos os acordes não conta.
+
+Em **Hoje**, clique em **Minha semana** ou na sequência de dias para ouvir os discos dos últimos sete dias. O **Treino do dia** é uma meta extra e pode incluir uma revisão de acordes.
 
 ## Memorizar acordes
 
@@ -45,7 +59,8 @@ Ao terminar, repita os acordes difíceis ou pratique uma das músicas sugeridas.
 | `Z` / `X` | Descer ou subir uma oitava |
 | `Espaço` / `Esc` | Pausar ou retomar / sair da música ou da rodada |
 | `?` / `←` / `→` | Ver dica na rodada / alternar posições no estudo |
-| `⌘ F` / `⌘ 1` a `⌘ 7` | Buscar / alternar entre as seções |
+| `Enter` | Ouvir o trecho mais devagar no Eco musical |
+| `⌘ F` / `⌘ 1` a `⌘ 8` | Buscar / alternar entre as seções |
 | `⌘ [` / `⌥ ⌘ S` | Voltar / mostrar ou ocultar a barra lateral |
 | `⌘ ,` / `⌘ /` | Ajustes / atalhos |
 
@@ -53,7 +68,7 @@ Conecte o **AKAI MPK Mini** por USB. A barra superior mostra a entrada MIDI e pe
 
 | MPK Mini | Ação |
 | --- | --- |
-| Pad 1 | Começar, avançar ou ver a dica em Memorizar |
+| Pad 1 | Começar, avançar ou ver a dica em Memorizar e Eco musical |
 | Pad 2 | Ouvir, jogar no ritmo ou gravar no Jam |
 | Pad 3 | Pausar ou continuar |
 | Pad 4 | Voltar |
@@ -61,7 +76,7 @@ Conecte o **AKAI MPK Mini** por USB. A barra superior mostra a entrada MIDI e pe
 
 ## Dados locais
 
-Em **Biblioteca → Importar cifra**, cole os acordes acima de cada linha da letra. Confira o tom e o andamento antes de salvar. As cifras, as favoritas, os ajustes e o progresso ficam no armazenamento local do app, na chave `keyshero.v1`. A opção **Apagar progresso** mantém suas cifras, favoritas e preferências.
+Em **Biblioteca → Importar cifra**, cole os acordes acima de cada linha da letra. Confira o tom e o andamento antes de salvar. As cifras, as favoritas, os ajustes e o progresso ficam no armazenamento local do app, na chave `keyshero.v1`. O disco do dia guarda um trecho do exercício para reproduzi-lo com o piano do app. O Eco não grava o microfone. A opção **Apagar progresso** remove os discos, as revisões e os resultados e mantém suas cifras, favoritas e preferências.
 
 ## Executar e compilar
 
@@ -83,11 +98,12 @@ codesign --verify --deep --strict "$app"
 open "$app"
 ```
 
-Execute `npm test` para verificar as 144 formas de acorde, as revisões, a escolha dos desafios e a interface. O teste de interface abre uma janela oculta de 900 × 620, sem som e sem acesso ao seu histórico. Verifica a navegação, o reconhecimento de acordes, os controles de treino, uma rodada com dicas e pausas, todas as etapas das lições e as páginas da biblioteca.
+Execute `npm test` para verificar as 144 formas de acorde, a escolha dos desafios, os discos, a revisão de trechos e a interface. O teste de interface abre uma janela oculta de 900 × 620, sem som e sem acesso ao seu histórico. Verifica a navegação, o reconhecimento de acordes, os controles de treino, uma rodada com dicas e pausas, todas as etapas das lições e as páginas da biblioteca.
 
 ## Código e créditos
 
 - [Janela e menus](main.js) e [ponte de comandos](preload.js) integram a interface ao macOS. [Estilos](style.css), [ícones](js/ui.js) e [telas](js/app.js) usam HTML, CSS e JavaScript.
+- [Treino de ouvido e sequência diária](js/practice.js), [jogo e discos da semana](js/echo.js) e [estilos do Eco](echo.css).
 - [Agenda de revisão e reconhecimento](js/recall.js), [telas de memorização](js/memory.js) e [estilos e ilustrações dos cartões](memory.css).
 - [Lições](js/lessons.js), [motor do jogo](js/game.js), [entrada MIDI](js/input.js), [detecção de acordes](js/music.js) e [áudio](js/audio.js) controlam o treino.
 - [Biblioteca](js/library/) e [arranjador](js/arrange.js) combinam progressões de acordes e melodias de domínio público. Rode `npm run build:library` depois de alterar os dados. [Importação de cifras](js/cifra.js) processa a letra e os acordes localmente.

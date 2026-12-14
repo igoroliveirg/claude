@@ -8,6 +8,7 @@
   <link rel="preload" as="image" href="assets/piano.jpg">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="memory.css">
+  <link rel="stylesheet" href="echo.css">
 </head>
 <body>
   <aside id="sidebar" aria-label="Keys Hero">
@@ -24,6 +25,7 @@
       <button id="nav-jam" data-nav="jam" data-icon="wave">Jam</button>
       <button id="nav-lab" data-nav="lab" data-icon="keys">Acordes</button>
       <button id="nav-memory" data-nav="memory" data-icon="cards">Memorizar<span id="memory-due" hidden></span></button>
+      <button id="nav-echo" data-nav="echo" data-icon="phones">Eco musical</button>
     </nav>
     <div class="sidebar-bottom">
       <button id="nav-shortcuts" data-icon="keyboard">Atalhos</button>
@@ -55,6 +57,7 @@
     <section class="screen" id="screen-jam"></section>
     <section class="screen" id="screen-lab"></section>
     <section class="screen" id="screen-memory"></section>
+    <section class="screen" id="screen-echo"></section>
     <section class="screen" id="screen-settings"></section>
   </main>
   <dialog id="shortcuts" aria-labelledby="shortcuts-title"></dialog>
@@ -75,6 +78,8 @@
   <script src="js/ui.js"></script>
   <script src="js/covers.js"></script>
   <script src="js/recall.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/echo.js"></script>
   <script src="js/memory.js"></script>
   <script src="js/app.js"></script>
 </body>

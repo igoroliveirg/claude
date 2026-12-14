@@ -164,19 +164,21 @@
   };
 
   // ---------- daily plan & streak ----------
-  const today = () => new Date().toLocaleDateString('sv');
-  const yesterday = () => new Date(Date.now() - 864e5).toLocaleDateString('sv');
+  const today = () => KH.Practice.date();
   function dailyPlan() {
     if (state.daily && state.daily.date === today()) {
       // A first-day plan could contain the same C drill twice. Keep finished work.
       const unique = new Set(state.daily.tasks.map(t => t.key));
-      if (state.daily.tasks.every(t => t.done || item(t.key)) &&
+      if (state.daily.tasks.every(t => t.done || t.key === 'memory' || item(t.key)) &&
           (unique.size === state.daily.tasks.length || state.daily.tasks.some(t => t.done))) return state.daily;
     }
     const tasks = [];
     const known = [...knownIds()].map(KH.triadName);
     const warm = known.length >= 2 ? known.slice(-4) : null;
-    tasks.push(warm
+    const recall = state.memory?.active || Object.values(state.memory?.progress || {}).some(p => KH.Recall.due(p, Date.now()));
+    tasks.push(recall
+      ? { kind: 'Memorizar', key: 'memory', text: 'Uma rodada de acordes' }
+      : warm
       ? { kind: 'Aquecimento', key: 'warm:' + warm.join(','), text: 'Trocas de acordes: ' + warm.join(' → ') }
       : { kind: 'Aquecimento', key: 'drill-c:melody', text: 'Caça ao Dó' });
     // review: something you already played, with the fewest stars
@@ -208,20 +210,17 @@
     save();
     return state.daily;
   }
-  // called after any song finishes; returns true when it completed the day's plan
-  function markDaily(key) {
-    const d = dailyPlan();
-    const base = (k) => (k.startsWith('lib:') ? k.split(':').slice(0, 4).join(':') : k);
-    let changed = false;
-    for (const t of d.tasks) if (!t.done && base(t.key) === base(key)) (t.done = true), (changed = true);
-    if (changed && d.tasks.every((t) => t.done) && state.streak.last !== today()) {
-      state.streak.count = state.streak.last === yesterday() ? state.streak.count + 1 : 1;
-      state.streak.last = today();
-      return true;
-    }
-    return false;
+  // The daily plan is a bonus. A successful session in any practice mode
+  // can earn the day's record, even if it wasn't on the plan.
+  function complete(kind, { key, title, tune }) {
+    const plan = dailyPlan();
+    const base = k => k.startsWith('lib:') ? k.split(':').slice(0,4).join(':') : k;
+    const task = plan.tasks.find(t => !t.done && base(t.key) === base(kind === 'song' ? key : kind));
+    if (task) task.done = true;
+    const dayDone = !!task && plan.tasks.every(t => t.done);
+    const award = KH.Practice.award(state, { key, title, tune, kind });
+    return { ...award, kind, dayDone };
   }
-  const streakNow = () => (state.streak.last === today() || state.streak.last === yesterday() ? state.streak.count : 0);
 
   // ---------- listen back ----------
   let stopTake = null;
@@ -248,7 +247,7 @@
 
   // ---------- feedback ----------
   // Reads the per-note log of a run and says what to fix.
-  function analyse(r, it) {
+  function analyse(r, it, spots) {
     const meter = it.song.meter || 4;
     const by = new Map();
     for (const e of r.log) {
@@ -290,7 +289,13 @@
       const score = evs.reduce((s, e) => s + (e.state === 'miss' ? 1 : 0) + 0.4 * (e.wrongs || 0) + (e.dev > 0.12 ? 0.4 : 0), 0);
       if (score >= 2 && (!hard || score > hard.score)) hard = { t0, t1: t0 + span, score, bar: t0 / meter + 1 };
     }
-    if (!tips.length) tips.push(r.accuracy >= 90 ? 'Nenhum ponto fraco. Hora de subir o nível ou o tempo!' : 'Sem um erro que se repita. Continue praticando a música inteira.');
+    if (!tips.length && spots.length) {
+      const e = r.log[spots[0].index];
+      const bar = Math.floor(e.t / meter) + 1;
+      const target = e.label || e.notes.map(KH.solfege).join(' · ');
+      tips.push(`Ouça a entrada de <b>${esc(target)}</b> no <b>compasso ${bar}</b> e toque o trecho devagar.`);
+    }
+    if (!tips.length) tips.push(r.accuracy >= 90 ? 'Que tal subir o nível ou o andamento?' : 'Tente tocar a música inteira em um ritmo confortável.');
     return { tips, hard };
   }
 
@@ -340,26 +345,26 @@
       const fin = document.createElement('span');
       fin.className = 'fin';
       k.appendChild(fin);
-      if (opts.pick) {
-        // In recall, single-pointer users build a chord one key at a time.
-        k.setAttribute('aria-pressed', 'false');
-        k.onclick = () => opts.pick(m);
-      } else {
+      // On chord exercises a single pointer builds a chord one key at a time.
+      // Normal piano keys still play on press and sustain until release.
+      if (opts.pick && !opts.latch) k.setAttribute('aria-pressed', 'false');
+      if (!opts.pick || opts.latch) {
         k.addEventListener('pointerdown', (e) => {
-          if (e.button !== 0) return;
+          if (e.button !== 0 || opts.latch?.()) return;
           e.preventDefault();
           k.setPointerCapture(e.pointerId);
           KH.Audio.init();
           KH.Input.noteOn(m, 100);
         });
         k.addEventListener('lostpointercapture', () => KH.Input.noteOff(m));
-        k.addEventListener('click', (e) => {
-          if (e.detail !== 0) return;
-          KH.Audio.init();
-          KH.Input.noteOn(m, 100);
-          setTimeout(() => KH.Input.noteOff(m), 300);
-        });
       }
+      k.onclick = e => {
+        if (opts.pick && (!opts.latch || opts.latch())) return opts.pick(m);
+        if (e.detail !== 0) return;
+        KH.Audio.init();
+        KH.Input.noteOn(m, 100);
+        setTimeout(() => KH.Input.noteOff(m), 300);
+      };
       keys.set(m, { k, lab, fin, black });
       el.appendChild(k);
     }
@@ -451,7 +456,10 @@
         for (const [m, o] of keys) {
           o.k.classList.toggle('down', set.has(m));
           o.k.classList.toggle('extra', set.has(m) && extra.includes(mod12(m)));
-          if (opts.pick) o.k.setAttribute('aria-pressed', set.has(m));
+          if (opts.pick) {
+            if (!opts.latch || opts.latch()) o.k.setAttribute('aria-pressed', set.has(m));
+            else o.k.removeAttribute('aria-pressed');
+          }
         }
       },
       destroy() {
@@ -467,7 +475,7 @@
   const screens = {};
   const titles = {
     home: 'Hoje', map: 'Lições', songs: 'Biblioteca', favorites: 'Favoritas',
-    jam: 'Jam', lab: 'Laboratório de acordes', memory: 'Memorizar acordes', settings: 'Ajustes',
+    jam: 'Jam', lab: 'Laboratório de acordes', memory: 'Memorizar acordes', echo: 'Eco musical', settings: 'Ajustes',
     import: 'Importar cifra', results: 'Resultado', song: 'Biblioteca',
   };
   const subtitle = (value) => { $('#view-subtitle').textContent = value; };
@@ -656,7 +664,6 @@
     const next = KH.LESSONS[Math.max(0, idx)];
     const plan = dailyPlan();
     const completed = plan.tasks.filter(t => t.done).length;
-    const days = streakNow();
     const total = plan.tasks.length;
     const recent = Object.entries(state.songs).filter(([key]) => key.startsWith('lib:'))
       .sort((a, b) => b[1].last - a[1].last).map(([key]) => key.split(':')[1]);
@@ -668,6 +675,7 @@
     subtitle(date[0].toUpperCase() + date.slice(1));
     el.innerHTML = `
       <div class="page today">
+        <div class="today-pair">
         <section class="feature" aria-label="${idx < 0 ? 'Rever lições' : 'Próxima lição'}">
           <div class="feature-copy">
             <div class="eyebrow">${idx < 0 ? 'Curso concluído' : 'Lição ' + (idx + 1) + ' de ' + KH.LESSONS.length}</div>
@@ -680,19 +688,32 @@
           </div>
         </section>
 
+        <button class="echo-feature" id="go-echo">
+          <span class="eyebrow">Jogo de ouvido</span>
+          <b>Eco musical</b>
+          <span class="echo-description">${state.practice?.active ? 'Volte de onde parou.' :
+            state.practice?.spots?.length ? 'Reveja um trecho difícil.' : 'Ouça e repita 3 trechos.'}</span>
+          <span class="echo-cta">
+            <span class="btn${state.practice?.active ? ' resume' : ''}">${icon('play',14)} ${state.practice?.active ? 'Continuar' : 'Jogar'}</span>
+            <span class="echo-mark">${KH.practiceUI.vinyl()}</span>
+          </span>
+        </button></div>
+
         <section class="daily">
           <div class="section-head">
-            <h2>Treino do dia</h2>
-            <div class="daily-total ${completed === total ? 'finished' : ''}">
-              ${days ? `<span class="streak">${icon('flame', 15, true)} ${days} ${days === 1 ? 'dia' : 'dias'} em sequência</span>` : ''}
-              <span class="ring" style="--progress:${completed/total*100}%"></span>
-              ${completed === total ? 'Treino concluído' : completed + ' de ' + total}
+            <div class="daily-heading">
+              <h2>Treino do dia</h2>
+              <div class="daily-total ${completed === total ? 'finished' : ''}">
+                <span class="ring" style="--progress:${completed/total*100}%"></span>
+                ${completed === total ? 'Concluído' : completed + ' de ' + total}
+              </div>
             </div>
+            ${KH.practiceUI.weekButton(state)}
           </div>
           <div class="d-tasks">${plan.tasks.map((t, i) => `
-            <button class="d-task ${t.done ? 'done' : ''}" data-i="${i}" title="${esc(t.text)}" ${item(t.key) ? '' : 'disabled'}>
-              <span class="d-art">${icon(['wave', 'notes', 'keys'][i], 25)}</span>
-              <span class="d-info"><small>${esc(t.kind)}</small><b>${esc(t.key.startsWith('warm:') ? t.key.slice(5).split(',').join(' → ') : item(t.key)?.title || t.text)}</b></span>
+            <button class="d-task ${t.done ? 'done' : ''}" data-i="${i}" title="${esc(t.text)}" ${t.key === 'memory' || item(t.key) ? '' : 'disabled'}>
+              <span class="d-art">${icon(t.key === 'memory' ? 'cards' : ['wave', 'notes', 'keys'][i], 25)}</span>
+              <span class="d-info"><small>${esc(t.kind)}</small><b>${esc(t.key === 'memory' ? t.text : t.key.startsWith('warm:') ? t.key.slice(5).split(',').join(' → ') : item(t.key)?.title || t.text)}</b></span>
               <span class="play-circle">${t.done ? icon('check', 18) : icon('play', 15)}</span>
             </button>`).join('')}</div>
         </section>
@@ -727,10 +748,18 @@
       </div>`;
     const startNext = () => idx < 0 ? show('map') : show('intro', idx);
     $('#go-continue', el).onclick = startNext;
+    $('#go-echo', el).onclick = () => show('echo');
+    KH.practiceUI.bindWeek(el,state);
+    const refreshDate = () => {
+      if (plan.date !== today() && !document.querySelector('dialog[open]')) show('home');
+    };
+    window.addEventListener('focus', refreshDate);
+    cleanup.push(() => window.removeEventListener('focus',refreshDate));
     $('#go-map', el).onclick = () => show(idx < 0 ? 'songs' : 'map');
     $('#go-songs', el).onclick = () => show('songs');
     el.querySelectorAll('.d-task').forEach((b) => (b.onclick = () => {
       const t = plan.tasks[+b.dataset.i];
+      if (t.key === 'memory') return show('memory', state.memory?.active ? {} : { deck:{ kind:'auto' } });
       show('game', { key: t.key, mode: 'wait', idx: t.idx, from: 'home' });
     }));
     el.querySelectorAll('.open-song').forEach(b => b.onclick = () => show('song', { id: b.dataset.id, source: 'home' }));
@@ -841,7 +870,7 @@
           <div id="s-modes"></div>
           <div class="instrument">
             <div class="instrument-bar">
-              <div id="s-detect" class="detect"></div>
+              <div id="s-detect" class="detect" role="status"></div>
               <button class="btn small" id="listen">${icon('volume', 16)} Ouvir</button>
             </div>
             <div id="s-kb" class="kb-wrap"></div>
@@ -852,7 +881,17 @@
           <button class="btn primary" id="next">Avançar ${icon('right', 14)}</button>
         </div>
       </div>`;
-    kb = makeKeyboard($('#s-kb', el));
+    const selected = new Set();
+    const latch = () => slides[s].tryIt?.[tryStep]?.notes.length > 1;
+    kb = makeKeyboard($('#s-kb', el), {
+      latch, pick(m) {
+        if (!selected.delete(m)) {
+          selected.add(m);
+          KH.Audio.tone(m, .45, 'keys', 90);
+        }
+        checkStep('pick');
+      },
+    });
 
     // Ghost-hand shapes for a slide: the slide's own fingering if it has one,
     // otherwise worked out from the notes.
@@ -909,13 +948,15 @@
       stopDemo();
       tryStep = 0;
       tryDone = false;
+      selected.clear();
+      kb.pressed(KH.Input.heldNotes());
       el.scrollTop = 0;
       $('#next', el).classList.remove('success');
       $('#step-label', el).textContent = `Etapa ${s + 1} de ${slides.length}`;
       $('#skip', el).hidden = !!sl.final;
-      $('#dots', el).innerHTML = slides.map((_, i) => `<i class="${i === s ? 'on' : ''}"></i>`).join('');
+      $('#dots', el).innerHTML = slides.map((_, i) => `<i class="${i < s ? 'done' : i === s ? 'on' : ''}"></i>`).join('');
       $('#prev', el).innerHTML = icon('left', 14) + (s ? ' Voltar' : ' Lições');
-      const idle = sl.tryIt ? 'Sua vez' : 'Toque uma tecla para ouvir';
+      const idle = latch() ? 'Toque o acorde ou clique nas notas, uma por vez.' : sl.tryIt ? 'Sua vez' : 'Toque uma tecla para ouvir';
       $('#s-detect', el).textContent = idle;
       $('#s-modes', el).innerHTML = '';
       $('.slide-card', el).classList.toggle('final', !!sl.final);
@@ -957,27 +998,47 @@
       } else show('map');
     };
 
-    onInput((ev) => {
-      if (ev.type !== 'noteon' && ev.type !== 'noteoff') return;
-      const held = KH.Input.heldNotes();
-      kb.pressed(held);
-      const d = KH.detect(held);
-      const sl = slides[s];
-      $('#s-detect', el).innerHTML = d ? `<b>${detectHtml(d)}</b> <span>${d.detail}</span>` : tryDone ? 'Etapa concluída' : sl.tryIt ? 'Sua vez' : 'Toque uma tecla para ouvir';
-      if (ev.type === 'noteon' && sl && sl.tryIt && !tryDone) {
-        const st = sl.tryIt[tryStep];
-        const pcs = new Set(held.map(mod12));
-        const need = [...new Set(st.notes.map(mod12))];
-        const bassOk = st.bassPc == null || mod12(Math.min(...held)) === st.bassPc;
-        if (need.every((p) => pcs.has(p)) && bassOk) {
-          tryStep++;
-          if (tryStep >= sl.tryIt.length) {
-            tryDone = true;
-            KH.Audio.sparkle();
-          }
-          renderTry();
-        }
+    function checkStep(type) {
+      const held = [...KH.Input.heldNotes(), ...selected];
+      const feedback = $('#s-detect', el);
+      const st = slides[s].tryIt?.[tryStep];
+      if (!st) {
+        kb.pressed(held);
+        const d = KH.detect(held);
+        feedback.innerHTML = tryDone ? 'Etapa concluída' :
+          d ? `<b>${detectHtml(d)}</b> <span>${d.detail}</span>` : 'Toque uma tecla para ouvir';
+        return;
       }
+      const match = KH.Practice.match({ pcs: [...new Set(st.notes.map(mod12))] }, held);
+      kb.pressed(held, match.extra);
+      if (type === 'noteoff') return;
+      if (!held.length) {
+        feedback.textContent = 'Sua vez';
+        return;
+      }
+      if (!match.exact) {
+        feedback.textContent = KH.Practice.explain(match,st.notes.length === 1);
+        return;
+      }
+      if (st.bassPc != null && mod12(Math.min(...held)) !== st.bassPc) {
+        feedback.textContent = `Toque ${KH.noteName(st.bassPc)} como a nota mais grave.`;
+        return;
+      }
+      if (st.bassPc != null && new Set(held.filter(m => mod12(m) === st.bassPc)).size < 2) {
+        feedback.textContent = 'Toque o Dó em duas oitavas, uma com cada mão.';
+        return;
+      }
+      if (selected.size) KH.Audio.play(held, .55);
+      selected.clear();
+      tryStep++;
+      tryDone = tryStep === slides[s].tryIt.length;
+      if (tryDone) KH.Audio.sparkle();
+      feedback.textContent = tryDone ? 'Etapa concluída' : 'Muito bem! Agora, a próxima.';
+      renderTry();
+      kb.pressed(KH.Input.heldNotes());
+    }
+    onInput(ev => {
+      if (ev.type === 'noteon' || ev.type === 'noteoff') checkStep(ev.type);
     });
 
     $('#prev', el).onclick = back;
@@ -1166,16 +1227,22 @@
       } else if (tempo < 0.999) tempoMsg = `Tempo atual: ${Math.round(tempo * 100)}%. Faça 2 estrelas para acelerar.`;
       else if (r.stars === 3) tempoMsg = 'Tempo original, 3 estrelas. Que tal o próximo nível?';
     }
-    if (it.part !== 'melody' && (mode === 'wait' || r.stars > 0)) learnChords(it);
-    const dayDone = markDaily(key);
-    save();
+    if (!loopDone && it.part !== 'melody' && (mode === 'wait' || r.stars > 0)) learnChords(it);
     const passed = mode === 'wait' || r.stars > 0;
+    const recovered = loopDone ? [] : KH.Practice.confirmInSong(state,key,r.log);
+    const spots = loopDone ? [] : KH.Practice.remember(state,key,r.log);
+    const award = passed && !loopDone ? complete('song', {
+      key, title: it.title, tune: r.log.filter(e => e.state === 'hit').slice(0,6).map(e => e.notes),
+    }) : null;
+    save();
     if (passed) KH.Audio.sparkle();
     const justFinished = lesson && !wasDone && lessonDone(lesson.id);
     const nextLesson = lesson ? KH.LESSONS[li + 1] : null;
     const rest = lesson ? lesson.songs.filter((k) => k !== key && !songDone(k)) : [];
     const nextKey = rest[0] || null;
-    const { tips, hard } = analyse({ ...r, mode }, it);
+    const { tips, hard } = analyse({ ...r, mode }, it, spots);
+    const recovery = recovered.length === 1 ? `Você acertou na música o trecho do compasso ${recovered[0]} que treinou no Eco.` :
+      `Você acertou na música os trechos que treinou no Eco nos compassos ${recovered.join(', ')}.`;
     const msg = loopDone ? 'Trecho dominado no tempo original.' :
       mode === 'wait' ? 'Treino concluído' :
       ['Tente de novo', 'Uma estrela', 'Muito bem', 'Três estrelas'][r.stars];
@@ -1185,7 +1252,7 @@
       [r.accuracy + '%', 'Precisão'],
       [r.maxCombo, 'Maior combo'],
       mode === 'play' && !loopDone ? [r.score.toLocaleString('pt-BR'), newBest ? 'Novo recorde' : 'Pontos'] :
-        [r.counts.wrong, 'Notas erradas'],
+        [r.counts.wrong, r.counts.wrong === 1 ? 'Nota errada' : 'Notas erradas'],
     ];
     const backLabel = from === 'home' ? 'Hoje' : from === 'songs' ? 'Voltar à música' :
       from === 'lessons' ? 'Biblioteca' : lesson ? 'Músicas da lição' : 'Hoje';
@@ -1208,13 +1275,15 @@
           ${['Perfeito','Ótimo','Bom','Errou'].map((label,i) =>
             `<span>${label} <b>${r.counts[['perfect','great','good','miss'][i]]}</b></span>`).join('')}
         </div>` : ''}
-        ${dayDone ? `<div class="unlock">${icon('flame', 19, true)} Treino do dia completo · ${state.streak.count} ${state.streak.count === 1 ? 'dia' : 'dias'} em sequência</div>` : ''}
+        ${KH.practiceUI.badge(award)}
+        ${award?.dayDone ? `<div class="unlock">${icon('check',19)} Treino do dia completo</div>` : ''}
         ${justFinished && nextLesson ? `<div class="unlock">${icon('book', 19)} Nova lição liberada · <b>${nextLesson.title}</b></div>` : ''}
         <section class="coach">
-          <h3>Na próxima vez</h3>
+          ${recovered.length ? `<h3 class="recovery">${icon('check',19)} ${recovery}</h3>` : '<h3>Na próxima vez</h3>'}
           ${tips.map(t => `<p>${t}</p>`).join('')}
           ${tempoMsg ? `<p>${tempoMsg}</p>${tempo < 1 && r.stars > 1 ? '<p>Abaixo do tempo original, a biblioteca registra até uma estrela por nível.</p>' : ''}` : ''}
           <div class="coach-actions">
+            ${spots.length ? `<button class="btn" id="r-echo">${icon('phones',16)} Revisar erros no Eco</button>` : ''}
             ${hard && !loopDone ? `<button class="btn" id="r-loop">${icon('repeat', 16)} Treinar compassos ${hard.bar}–${hard.bar + 1}</button>` : ''}
             ${r.rec?.length ? `<button class="btn" id="r-listen">${icon('volume', 16)} Ouvir sua versão</button>` : ''}
           </div>
@@ -1250,6 +1319,12 @@
     });
     const rs = bind('r-song', () => go(nextKey, 'wait'));
     const rn = bind('r-next', () => show('intro', li + 1));
+    KH.practiceUI.bindWeek(el,state);
+    bind('r-echo', () => show('echo', {
+      focus: spots,
+      origin: from === 'songs' && it.lib ? { screen:'song', arg:{ id:it.lib.id, source } } :
+        lesson && from !== 'home' ? { screen:'intro', arg:{ idx:li, songs:true } } : null,
+    }));
     bind('r-loop', () => show('game', { key, mode: 'play', idx: li >= 0 ? li : undefined, from, source, loop: { t0: hard.t0, t1: hard.t1, bar: hard.bar, tempo: 0.7, pass: 1 } }));
     const lb = bind('r-listen', () => {
       if (stopTake) {
@@ -1473,8 +1548,14 @@
     badge.title = count === 1 ? 'Um acorde para revisar' : count + ' acordes para revisar';
   }
 
+  screens.echo = (el, arg) => {
+    const next = KH.LESSONS.findIndex((l,i) => unlocked(i) && !lessonDone(l.id));
+    KH.echoScreen(el, arg, { state, save, show, cleanup, makeKeyboard, onInput, setPads, subtitle,
+      item, complete, lesson: next < 0 ? KH.LESSONS.length : next });
+  };
+
   screens.memory = (el, arg) => KH.memoryScreen(el, arg, {
-    state, save, show, cleanup, makeKeyboard, onInput, setPads, subtitle, updateMemoryBadge, libAll,
+    state, save, show, cleanup, makeKeyboard, onInput, setPads, subtitle, updateMemoryBadge, libAll, complete,
   });
 
   // SONG: choose part, level and key
@@ -1585,6 +1666,7 @@
         if (!confirm('Apagar esta cifra?')) return;
         state.userSongs = state.userSongs.filter((x) => x.id !== id);
         state.favorites = state.favorites.filter(x => x !== id);
+        KH.Practice.forgetSong(state,id);
         triadCache.delete(id);
         KH.LIBRARY.splice(KH.LIBRARY.findIndex((x) => x.id === id), 1);
         resetLib();
@@ -2074,12 +2156,13 @@
     renderOffset();
     offset.oninput = () => { S.offsetMs = offset.valueAsNumber; renderOffset(); save(); };
     $('#s-reset', el).onclick = () => {
-      if (!confirm('Apagar todo o progresso? Você perderá suas estrelas, sua sequência, as revisões de acordes e os resultados das músicas e lições. Esta ação não pode ser desfeita.')) return;
+      if (!confirm('Apagar todo o progresso? Você perderá suas estrelas, sua sequência, os discos da semana, as revisões de acordes e os resultados das músicas e lições. Esta ação não pode ser desfeita.')) return;
       state.progress = {};
       state.songs = {};
       state.tempo = {};
       state.learned = [];
       delete state.memory;
+      delete state.practice;
       updateMemoryBadge();
       state.daily = null;
       state.streak = { count: 0, last: null };
@@ -2114,17 +2197,18 @@
       ${row('Z / X', 'Descer ou subir uma oitava')}
       ${row('Espaço', 'Pausar ou continuar')}
       ${row('Esc', 'Sair da música ou da rodada')}
-      ${row('?', 'Ver dica ao memorizar')}
+      ${row('?', 'Ver dica em Memorizar e no Eco musical')}
+      ${row('Enter', 'Ouvir de novo no Eco musical')}
       ${row('← / →', 'Estudar a posição anterior ou seguinte')}
       <h3>AKAI MPK Mini</h3>
-      ${row('Pad 1', 'Começar ou avançar')}
+      ${row('Pad 1', 'Começar, avançar ou ver dica')}
       ${row('Pad 2', 'Ouvir ou jogar no ritmo')}
       ${row('Pad 3', 'Pausar ou continuar')}
       ${row('Pad 4', 'Voltar')}
       ${row('Knob 1', 'Volume')}
       <h3>Navegação</h3>
       ${row('⌘ F', 'Buscar na biblioteca')}
-      ${row('⌘ 1 – 7', 'Alternar entre as seções')}
+      ${row('⌘ 1 – 8', 'Alternar entre as seções')}
       ${row('⌥ ⌘ S', 'Alternar barra lateral')}
       ${row('⌘ ,', 'Abrir ajustes')}`;
     $('button', dialog).onclick = () => dialog.close();
@@ -2184,7 +2268,7 @@
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') $('#sidebar').classList.remove('open');
       if (window.keysHeroMenu || (!e.metaKey && !e.ctrlKey)) return;
-      const nav = ['home','map','songs','favorites','jam','lab','memory'];
+      const nav = ['home','map','songs','favorites','jam','lab','memory','echo'];
       const action = { KeyF: 'search', Comma: 'settings', BracketLeft: 'back',
         KeyS: e.altKey ? 'sidebar' : null, Slash: 'shortcuts' }[e.code] || nav[Number(e.key) - 1];
       if (action) {

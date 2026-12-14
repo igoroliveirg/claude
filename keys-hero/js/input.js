@@ -55,7 +55,7 @@
     refresh() {
       if (!this.access) return;
       const connected = [...this.access.inputs.values()].filter(d => d.state !== 'disconnected');
-      if (this.devices.some(d => !connected.includes(d))) this.releaseAll();
+      if (this.devices.some(d => !connected.includes(d)) && this.held.size) this.interrupt();
       this.devices = connected;
       this.devices.forEach((inp) => {
         inp.onmidimessage = (e) => this.onMessage(inp, e);
@@ -107,6 +107,13 @@
       return [...this.held.keys()];
     },
 
+    // Notify exercises before releasing keys. A partial chord on loss of
+    // keyboard focus or MIDI connection is not a graded attempt.
+    interrupt() {
+      this.emit({ type: 'interrupt' });
+      this.releaseAll();
+    },
+
     releaseAll() {
       for (const m of this.heldNotes()) this.noteOff(m);
     },
@@ -142,7 +149,7 @@
       });
       window.addEventListener('blur', () => {
         playing.clear();
-        this.releaseAll();
+        this.interrupt();
       });
     },
   };

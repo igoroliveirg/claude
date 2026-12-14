@@ -61,6 +61,7 @@ app.whenReady().then(() => {
         command('Jam', 'CmdOrCtrl+5', 'jam'),
         command('Laboratório de acordes', 'CmdOrCtrl+6', 'lab'),
         command('Memorizar acordes', 'CmdOrCtrl+7', 'memory'),
+        command('Eco musical', 'CmdOrCtrl+8', 'echo'),
       ] },
       { role: 'windowMenu' },
       { role: 'help', submenu: [command('Atalhos', 'CmdOrCtrl+/', 'shortcuts')] },

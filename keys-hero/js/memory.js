@@ -79,11 +79,12 @@
   </div>`;
 
   KH.memoryScreen = function (el, arg = {}, env) {
-    const { state, save, show, cleanup, makeKeyboard, onInput, setPads, subtitle, updateMemoryBadge, libAll } = env;
+    const { state, save, show, cleanup, makeKeyboard, onInput, setPads, subtitle, updateMemoryBadge, libAll, complete } = env;
     const $ = selector => el.querySelector(selector);
     const each = (selector, fn) => el.querySelectorAll(selector).forEach(fn);
-    const profile = state.memory ||= { deck: { kind: 'auto' }, progress: {}, active: null };
-    const progress = profile.progress;
+    const profile = state.memory ||= { active: null };
+    profile.deck ||= { kind: 'auto' };
+    const progress = profile.progress ||= {};
     const session = profile.active;
     const origin = arg.origin;
     const deck = arg.deck || session?.deck || arg.round?.deck || profile.deck;
@@ -531,7 +532,14 @@
         completed = true;
         started = null;
         const result = R.finishCard(round, progress, skipped ? 'skip' : 'played', ms);
-        if (!round.current) profile.active = null;
+        if (!round.current) {
+          profile.active = null;
+          const played = round.done.filter(a => a.kind !== 'skip');
+          if (played.length) round.award = complete('memory', {
+            title: 'Memorizar · ' + round.cards.map(displayId).join(' · '),
+            tune: played.map(a => describe(a.id).notes),
+          });
+        }
         updateMemoryBadge();
         save();
         if (skipped) reveal();
@@ -670,7 +678,6 @@
         $('#mem-continue').onclick = unpause;
         $('#mem-exit').onclick = leave;
         setPads({ 0: () => paused ? unpause() : hint(), 1: listen, 2: () => paused ? unpause() : pause(), 3: leave });
-        on(window,'blur', e => { if (e.target === window) pause(); }, true);
         on(window,'pagehide', freeze);
         on(document,'visibilitychange', () => { if (document.hidden) pause(); });
         on(document.querySelector('#midi-panel'), 'beforetoggle', e => { if (e.newState === 'open') pause(); });
@@ -684,6 +691,7 @@
         });
       }
       onInput(e => {
+        if (e.type === 'interrupt') pause();
         if (e.type === 'noteon' || e.type === 'noteoff') played(e.type === 'noteoff');
         if (e.type === 'devices' || e.type === 'pcoctave') instructions();
       });
@@ -724,6 +732,8 @@
             </div>
           </div>${fan(round.cards.map(displayId))}
         </section>
+        ${KH.practiceUI.badge(round.award)}
+        ${round.award?.dayDone ? `<div class="unlock">${icon('check',19)} Treino do dia completo</div>` : ''}
         <div class="section-head"><h2>Resultados da rodada</h2>
           <div class="mem-list-actions">
             ${pair.length ? `<button class="btn small ghost" id="mem-speed">${icon('clock',15)} Treinar ${esc(pairLabel)}</button>` : ''}
@@ -742,6 +752,7 @@
       $('#mem-repeat').onclick = () => start(round.deck, round.cards);
       $('#mem-end').onclick = missed && fromSong ? exit : overview;
       $('#mem-again').onclick = again;
+      KH.practiceUI.bindWeek(el,state);
       bindTable(round.cards, { view: 'results', round });
       bindSongs();
       setPads({ 0: again, 1: () => $('#mem-repeat').click(), 3: overview });

@@ -363,6 +363,8 @@ dialog > div:not(.section-head) {
 .course-progress { margin: 19px 0 26px; }
 .course-progress i, .dots i { background: var(--divider); display: block; flex: 1 1 0; height: 5px; border-radius: 4px; }
 .course-progress .done, .dots i.on { background: var(--tint); }
+.dots i.done { background: var(--success); }
+#s-kb .key.extra { background: #ff8e80; color: #571714; }
 .chapter + .chapter { margin-top: 30px; }
 .chapter .section-head { margin-bottom: 9px; }
 .chapter .section-head span, .slide-step { color: var(--secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -749,6 +751,8 @@ body[data-screen=game] :is(#sidebar, #topbar), body[data-screen=game]::before { 
 .coach { padding: 20px; margin: 23px 0; background: var(--panel); border-radius: 17px; }
 .coach p { margin-top: 7px; color: var(--secondary); line-height: 1.52; }
 .coach-actions:not(:empty) { margin-top: 14px; justify-content: start; }
+.coach .recovery { display: flex; gap: 8px; align-items: center; color: var(--success); font-size: 15px; }
+.coach .recovery .icon { flex-shrink: 0; }
 .coach-actions .btn { background: var(--raised); box-shadow: var(--shadow); }
 .results .home-actions { justify-content: flex-end; }
 #r-back { margin-right: auto; }
@@ -757,6 +761,11 @@ body[data-screen=game] :is(#sidebar, #topbar), body[data-screen=game]::before { 
   .stat b { font-size: 29px; }
   .result-heading { margin: 2px 0 15px; }
   .coach { margin: 15px 0; padding: 14px; }
+}
+
+@container main (max-width: 830px) {
+  .results .home-actions, .results .coach-actions { gap: 7px; }
+  .results .btn { padding-inline: 12px; min-height: 35px; font-size: 13px; }
 }
 
 /* Studio */
