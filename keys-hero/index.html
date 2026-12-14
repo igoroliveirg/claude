@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keys Hero</title>
+  <meta name="claude:search" content="A playful keyboard and chord trainer in the style of a falling-notes rhythm game, made for a 25-key MIDI controller. Progressive lessons teach finding notes, triads, major and minor chords, the four-chord pop progression, inversions and seventh chords. Includes a practice mode that waits for you, a timed play mode with combos and stars, and a chord lab that names whatever you play.">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="logo" id="nav-home">KEYS<span>HERO</span></div>
+    <nav>
+      <button class="btn small ghost" id="nav-map">🗺️ Lições</button>
+      <button class="btn small ghost" id="nav-songs">🎵 Biblioteca</button>
+      <button class="btn small ghost" id="nav-jam">🎸 Jam</button>
+      <button class="btn small ghost" id="nav-lab">🧪 Laboratório de Acordes</button>
+      <button class="btn small ghost" id="nav-set">⚙️</button>
+    </nav>
+    <div id="midi-status" class="pill warn">Conectando…</div>
+  </header>
+  <main>
+    <section class="screen" id="screen-home"></section>
+    <section class="screen" id="screen-map"></section>
+    <section class="screen" id="screen-intro"></section>
+    <section class="screen" id="screen-game"></section>
+    <section class="screen" id="screen-results"></section>
+    <section class="screen" id="screen-songs"></section>
+    <section class="screen" id="screen-song"></section>
+    <section class="screen" id="screen-import"></section>
+    <section class="screen" id="screen-jam"></section>
+    <section class="screen" id="screen-lab"></section>
+    <section class="screen" id="screen-settings"></section>
+  </main>
+  <div id="toast"></div>
+  <script src="js/music.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/hands.js"></script>
+  <script src="js/hands3d.js"></script>
+  <script src="js/piano-samples.js"></script>
+  <script src="js/chords.js"></script>
+  <script src="js/arrange.js"></script>
+  <script src="js/cifra.js"></script>
+  <script src="js/songs.js"></script>
+  <script src="js/library.js"></script>
+  <script src="js/lessons.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
