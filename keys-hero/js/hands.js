@@ -242,12 +242,12 @@
         g.globalAlpha = b.alpha;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        const color = b.side === 'right' ? '#ff6a00' : '#ffffff';
+        const color = b.side === 'right' ? '#c83d1c' : '#ffffff';
         const ink = b.side === 'right' ? '#ffffff' : '#0a0a0a';
-        const ring = b.side === 'right' ? '#ffffff' : '#ff6a00';
+        const ring = b.side === 'right' ? '#ffffff' : '#c83d1c';
         if (b.label) {
           const label = b.side === 'right' ? 'mão direita' : 'mão esquerda';
-          g.font = '600 13px Fredoka, system-ui, sans-serif';
+          g.font = '600 13px -apple-system, system-ui, sans-serif';
           const tw = g.measureText(label).width + 16;
           g.globalAlpha = b.alpha * 0.92;
           g.fillStyle = color;
@@ -256,7 +256,7 @@
           g.fillStyle = ink;
           g.fillText(label, b.x, b.y + 0.5);
         } else {
-          const cy = b.y + r * 0.9;
+          const cy = Math.min(b.y + r * 0.9, geo.bottom - 2 * r - 20);
           g.shadowColor = 'rgba(0,0,0,0.45)';
           g.shadowBlur = 6;
           g.fillStyle = color;
@@ -268,7 +268,7 @@
           g.lineWidth = 2;
           g.stroke();
           g.fillStyle = ink;
-          g.font = `700 ${Math.round(r * 1.25)}px Fredoka, system-ui, sans-serif`;
+          g.font = `700 ${Math.round(r * 1.25)}px -apple-system, system-ui, sans-serif`;
           g.fillText(String(b.f), b.x, cy + 0.5);
         }
         g.restore();
@@ -305,7 +305,7 @@
       const xsAll = [1, 2, 3, 4, 5].map((f) => c.xs[f]);
       const minX = Math.min(...xsAll) - fw * 0.75;
       const maxX = Math.max(...xsAll) + fw * 0.75;
-      const tint = hand === 'right' ? '255, 122, 26' : '235, 235, 235';
+      const tint = hand === 'right' ? '255, 105, 67' : '235, 235, 235';
       const skin = `rgba(${tint}, 0.28)`;
       const skinOn = `rgba(${tint}, 0.55)`;
       const edge = `rgba(${tint}, 0.95)`;
@@ -351,15 +351,15 @@
         if (!t.pressed) continue;
         const r = Math.max(9, Math.min(13, fw * 0.48));
         const cy = t.y + r * 0.2;
-        g.fillStyle = hand === 'right' ? '#ff6a00' : '#ffffff';
+        g.fillStyle = hand === 'right' ? '#c83d1c' : '#ffffff';
         g.beginPath();
         g.arc(t.x, cy, r, 0, Math.PI * 2);
         g.fill();
-        g.strokeStyle = hand === 'right' ? '#fff' : '#ff6a00';
+        g.strokeStyle = hand === 'right' ? '#fff' : '#c83d1c';
         g.lineWidth = 2;
         g.stroke();
         g.fillStyle = hand === 'right' ? '#fff' : '#0a0a0a';
-        g.font = `700 ${Math.round(r * 1.25)}px Fredoka, system-ui, sans-serif`;
+        g.font = `700 ${Math.round(r * 1.25)}px -apple-system, system-ui, sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.fillText(String(f), t.x, cy + 0.5);
@@ -368,13 +368,13 @@
       // hand label
       if (opts.label !== false) {
         const label = hand === 'right' ? 'mão direita' : 'mão esquerda';
-        g.font = `600 ${Math.max(11, Math.min(14, fw * 0.6))}px Fredoka, system-ui, sans-serif`;
+        g.font = `600 ${Math.max(11, Math.min(14, fw * 0.6))}px -apple-system, system-ui, sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         const lx = (minX + maxX) / 2;
         const ly = zone > 20 ? Math.min(bottom - 12, knuckleY + (bottom - knuckleY) * 0.55) : Math.min(bottom - 10, knuckleY + fw * 0.9);
         const tw = g.measureText(label).width + 14;
-        g.fillStyle = hand === 'right' ? 'rgba(255, 106, 0, 0.9)' : 'rgba(245, 245, 245, 0.92)';
+        g.fillStyle = hand === 'right' ? 'rgba(190, 56, 26, 0.9)' : 'rgba(245, 245, 245, 0.92)';
         this.round(g, lx - tw / 2, ly - 10, tw, 20, 10);
         g.fill();
         g.fillStyle = hand === 'right' ? '#fff' : '#0a0a0a';

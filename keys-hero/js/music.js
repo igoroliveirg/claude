@@ -163,9 +163,8 @@
     };
   };
 
-  // Colour for a pitch class (gem colour of falling notes and highlighted keys).
-  // The notes keep a rainbow (one colour per note name) even though the rest
-  // of the interface is black, orange and white.
-  KH.pcHue = (pc) => (mod12(pc) * 30 + 200) % 360;
-  KH.pcColor = (pc, l = 60, a = 1) => `hsla(${KH.pcHue(pc)}, 90%, ${l}%, ${a})`;
+  // Stable pitch colors tie the falling notes to the key they land on.
+  const hues = [16, 35, 45, 80, 149, 177, 194, 210, 240, 264, 299, 342];
+  KH.pcHue = pc => hues[mod12(pc)];
+  KH.pcColor = (pc, l = 65, a = 1) => `hsla(${KH.pcHue(pc)}, 87%, ${l}%, ${a})`;
 })();

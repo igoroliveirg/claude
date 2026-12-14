@@ -8,6 +8,8 @@
     k: 72, o: 73, l: 74, p: 75, ';': 76, "'": 77,
   };
 
+  const keyNames = new Map(Object.entries(KEYMAP).map(([key,n]) => [n, key.toUpperCase()]));
+
   const I = {
     listeners: new Set(),
     held: new Map(),
@@ -52,7 +54,9 @@
 
     refresh() {
       if (!this.access) return;
-      this.devices = [...this.access.inputs.values()].filter((d) => d.state !== 'disconnected');
+      const connected = [...this.access.inputs.values()].filter(d => d.state !== 'disconnected');
+      if (this.devices.some(d => !connected.includes(d))) this.releaseAll();
+      this.devices = connected;
       this.devices.forEach((inp) => {
         inp.onmidimessage = (e) => this.onMessage(inp, e);
       });
@@ -107,25 +111,39 @@
       for (const m of this.heldNotes()) this.noteOff(m);
     },
 
+    // The same mapping drives real keystrokes and labels on the piano.
+    computerKeyFor(m, anyOctave = false) {
+      if (this.status === 'connected') return '';
+      return keyNames.get(m - this.pcOctave * 12) || (anyOctave ? keyNames.get(60 + KH.mod12(m)) : '');
+    },
+
     bindComputerKeyboard() {
-      const typing = (e) => /INPUT|SELECT|TEXTAREA/.test(e.target.tagName);
+      const playing = new Map();
+      const typing = (e) => e.target.matches('textarea, select, input:not([type="range"]):not([type="checkbox"])') ||
+        e.target.isContentEditable || !!document.querySelector('dialog[open]');
       window.addEventListener('keydown', (e) => {
-        if (typing(e) || e.metaKey || e.ctrlKey) return;
+        if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
         const k = e.key.toLowerCase();
         if (k === 'z') { this.releaseAll(); this.pcOctave = Math.max(-2, this.pcOctave - 1); this.emit({ type: 'pcoctave' }); return; }
         if (k === 'x') { this.releaseAll(); this.pcOctave = Math.min(1, this.pcOctave + 1); this.emit({ type: 'pcoctave' }); return; }
         if (k in KEYMAP) {
           e.preventDefault();
-          if (e.repeat) return;
           KH.Audio.init();
-          this.noteOn(KEYMAP[k] + this.pcOctave * 12, 100);
+          const m = KEYMAP[k] + this.pcOctave * 12;
+          playing.set(e.code, m);
+          this.noteOn(m, 100);
         }
       });
       window.addEventListener('keyup', (e) => {
-        const k = e.key.toLowerCase();
-        if (k in KEYMAP) this.noteOff(KEYMAP[k] + this.pcOctave * 12);
+        // A key typed in search must not release a note held on a MIDI keyboard.
+        if (!playing.has(e.code)) return;
+        this.noteOff(playing.get(e.code));
+        playing.delete(e.code);
       });
-      window.addEventListener('blur', () => this.releaseAll());
+      window.addEventListener('blur', () => {
+        playing.clear();
+        this.releaseAll();
+      });
     },
   };
 

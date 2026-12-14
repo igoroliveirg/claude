@@ -485,7 +485,8 @@ class View {
     const clamp01 = (v) => Math.max(0, Math.min(1, v));
     const stops = [
       [Math.max(0, top - h * 0.85), 0],
-      [Math.max(0, top - h * 0.2), 1],
+      [Math.max(0, top - h * 0.2), 0.24],
+      [top + h * 0.3, 0.8],
       [Math.min(H - 2, fadeA, fadeB - 4), 1],
       [Math.min(H, fadeB), 0],
     ];
@@ -503,7 +504,7 @@ class View {
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     // rendered opaque, made translucent here so the hand reads as one clean layer
-    g.globalAlpha = 0.82 * alpha;
+    g.globalAlpha = 0.62 * alpha;
     g.drawImage(tmp, 0, 0);
     g.restore();
     return badges;
