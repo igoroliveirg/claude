@@ -20,20 +20,28 @@
   KH.KEY_HIGH = HIGH;
 
   const GRADES = {
-    perfect: { pts: 100, text: 'PERFECT!', color: '#ffe066' },
-    great: { pts: 80, text: 'GREAT!', color: '#63e6be' },
-    good: { pts: 60, text: 'GOOD', color: '#74c0fc' },
+    perfect: { pts: 100, text: 'PERFEITO!', color: '#ff8c2e' },
+    great: { pts: 80, text: 'ÓTIMO!', color: '#ffffff' },
+    good: { pts: 60, text: 'BOM', color: '#ffc999' },
+  };
+
+  const DRUMS = new Set(['kick', 'snare', 'hat', 'rim', 'shaker']);
+  KH.fireBacking = (b, durS) => {
+    if (DRUMS.has(b.kind)) KH.Audio.drum(b.kind, b.vel || 1);
+    else for (const m of b.notes) KH.Audio.tone(m, durS, b.kind, b.kind === 'lead' ? 100 : 85);
   };
 
   class Game {
-    constructor(canvas, lesson, mode, settings, hooks) {
+    constructor(canvas, lesson, mode, settings, hooks, opts = {}) {
+      this.opts = opts;
       this.c = canvas;
       this.g = canvas.getContext('2d');
       this.lesson = lesson;
       this.mode = mode;
       this.settings = settings;
       this.hooks = hooks || {};
-      const speed = mode === 'play' ? settings.speed || 1 : 1;
+      const speed = opts.tempo != null ? opts.tempo : mode === 'play' ? settings.speed || 1 : 1;
+      this.speed = speed;
       this.bpm = lesson.song.bpm * speed;
       this.spb = 60 / this.bpm;
       this.events = lesson.song.events
@@ -46,10 +54,27 @@
           state: 'pending',
           hitAt: 0,
           grade: null,
+          dev: null,
+          wrongs: 0,
+          missing: null,
         }))
         .sort((a, b) => a.time - b.time);
+      KH.fingerSong(this.events, LOW, HIGH);
+      this.hands = new KH.GhostHands();
       const last = this.events[this.events.length - 1];
       this.endTime = last.time + last.durS + 1.0;
+      // the backing band (drums, bass, chords or the sung melody)
+      this.band = settings.band !== false;
+      this.hasDrums = this.band && !!lesson.song.hasDrums;
+      this.backing = this.band
+        ? (lesson.song.backing || []).map((b) => ({ ...b, time: b.t * this.spb, durS: (b.dur || 0.5) * this.spb }))
+        : [];
+      this.bIdx = 0;
+      // karaoke lines (imported cifras)
+      this.lyrics = (lesson.lyrics || []).map((l) => ({ ...l, time: l.t * this.spb })).sort((a, b) => a.time - b.time);
+      // everything you play, in song time, so you can listen back
+      this.rec = [];
+      for (const b of this.backing) this.endTime = Math.max(this.endTime, b.time + Math.min(b.durS, 2) + 0.5);
       this.leadIn = 4 * this.spb;
       this.t = -this.leadIn;
       this.window = 0.3;
@@ -68,7 +93,8 @@
       this.onResize = () => this.resize();
       window.addEventListener('resize', this.onResize);
       this.unsub = KH.Input.on((ev) => {
-        if (ev.type === 'noteon') this.noteOn(ev.note);
+        if (ev.type === 'noteon') this.noteOn(ev.note, ev.vel);
+        if (ev.type === 'noteoff' && this.running && this.t >= -this.spb) this.rec.push({ t: this.t, off: true, note: ev.note });
       });
       this.resize();
     }
@@ -118,9 +144,11 @@
       if (beat > this.lastBeat) {
         this.lastBeat = beat;
         const counting = nt < 0;
-        if (counting || this.settings.metronome) KH.Audio.click(((beat % 4) + 4) % 4 === 0);
+        const meter = this.lesson.song.meter || 4;
+        if (counting || (this.settings.metronome && !this.hasDrums)) KH.Audio.click(((beat % meter) + meter) % meter === 0);
       }
       this.t = nt;
+      this.playBacking();
 
       if (this.mode === 'play') {
         const judgeNow = this.t - (this.settings.offsetMs || 0) / 1000;
@@ -142,6 +170,8 @@
       this.popups = this.popups.filter((p) => p.life > 0);
 
       const done = this.events.filter((e) => e.state !== 'pending').length;
+      let li = -1;
+      for (let i = 0; i < this.lyrics.length; i++) if (this.lyrics[i].time <= this.t + 0.4) li = i;
       this.hooks.onHud &&
         this.hooks.onHud({
           score: this.score,
@@ -150,10 +180,27 @@
           progress: done / this.events.length,
           next: this.nextPending(),
           waiting: !!this.waiting,
+          lyric: li >= 0 ? this.lyrics[li].text : '',
+          lyricNext: this.lyrics[li + 1] ? this.lyrics[li + 1].text : '',
+          section: li >= 0 ? this.lyrics[li].section : '',
         });
 
       if (this.t >= this.endTime || (this.mode === 'wait' && !this.nextPending() && this.t > this.events[this.events.length - 1].time + 1)) {
         this.finish();
+      }
+    }
+
+    // Fire the band's notes as the clock passes them. In Practice the band
+    // pauses with the clock and joins in again once you play the waiting note.
+    playBacking() {
+      const B = this.backing;
+      const hold = this.waiting ? this.waiting.time - 1e-4 : Infinity;
+      while (this.bIdx < B.length) {
+        const b = B[this.bIdx];
+        if (b.time > this.t || b.time >= hold) break;
+        this.bIdx++;
+        if (this.t - b.time > 0.25) continue; // skipped while paused, don't burst
+        KH.fireBacking(b, b.durS);
       }
     }
 
@@ -169,14 +216,20 @@
       return true;
     }
 
-    noteOn(m) {
+    noteOn(m, vel = 100) {
       if (!this.running || this.paused || this.t < -this.spb * 0.5) return;
+      this.rec.push({ t: this.t, note: m, vel: vel || 100 });
       const pc = mod12(m);
       if (this.mode === 'wait') {
         const e = this.nextPending();
         if (!e) return;
+        if (!e.pcs.includes(pc)) e.wrongs++;
         if (e.pcs.includes(pc)) {
-          if (e.time - this.t < 0.9 && this.satisfied(e)) this.hit(e, 'perfect');
+          if (e.time - this.t < 0.9 && this.satisfied(e)) {
+            this.hit(e, 'perfect');
+            this.waiting = null;
+            this.playBacking();
+          }
           else this.flashKey(m, 'part');
         } else this.wrong(m);
         return;
@@ -186,12 +239,17 @@
       for (const e of cands) {
         if (this.satisfied(e)) {
           const d = Math.abs(e.time - now);
+          e.dev = now - e.time;
           this.hit(e, d < 0.07 ? 'perfect' : d < 0.15 ? 'great' : 'good');
           return;
         }
       }
       if (cands.some((e) => e.pcs.includes(pc))) this.flashKey(m, 'part');
-      else this.wrong(m);
+      else {
+        this.wrong(m);
+        const near = this.nextPending();
+        if (near && near.time - now < 1) near.wrongs++;
+      }
     }
 
     hit(e, grade) {
@@ -218,16 +276,18 @@
           });
         }
       }
-      const label = this.mode === 'wait' ? (e.label ? e.label + '!' : 'NICE!') : GRADES[grade].text;
+      const label = this.mode === 'wait' ? (e.label ? e.label.replace(/\s*\+\s*baixo$/, '') + '!' : 'BOA!') : GRADES[grade].text;
       this.popup(label, color);
-      if (this.combo > 0 && this.combo % 10 === 0) this.popup(this.combo + ' COMBO! 🔥', '#ff8787', 0.35);
+      if (this.combo > 0 && this.combo % 10 === 0) this.popup(this.combo + ' DE COMBO! 🔥', '#ffa94d', 0.35);
     }
 
     miss(e) {
       e.state = 'miss';
+      const held = new Set(KH.Input.heldNotes().map(mod12));
+      e.missing = e.pcs.filter((p) => !held.has(p));
       this.counts.miss++;
       this.combo = 0;
-      this.popup('MISS', '#868e96');
+      this.popup('ERROU', '#868e96');
     }
 
     wrong(m) {
@@ -266,6 +326,10 @@
             maxCombo: this.maxCombo,
             counts: { ...this.counts },
             total,
+            speed: this.speed,
+            spb: this.spb,
+            rec: this.rec,
+            log: this.events.map((e) => ({ t: e.t, label: e.label, notes: e.notes, state: e.state, dev: e.dev, wrongs: e.wrongs, missing: e.missing })),
           }),
         300
       );
@@ -281,7 +345,9 @@
       this.c.height = this.H * dpr;
       this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.kbH = Math.max(90, Math.min(170, this.H * 0.22));
-      this.kbTop = this.H - this.kbH;
+      // space in front of the keys where the ghost hands' palms sit
+      this.handZone = this.settings.hands !== false ? Math.max(50, Math.min(96, this.H * 0.11)) : 0;
+      this.kbTop = this.H - this.kbH - this.handZone;
       this.ww = this.W / WHITES.length;
     }
 
@@ -307,7 +373,7 @@
       g.closePath();
     }
 
-    draw() {
+    draw(dt) {
       const g = this.g;
       const { W, H, kbTop } = this;
       const now = this.t;
@@ -316,8 +382,8 @@
 
       // background
       const bg = g.createLinearGradient(0, 0, 0, kbTop);
-      bg.addColorStop(0, '#0b0a1f');
-      bg.addColorStop(1, '#1a1440');
+      bg.addColorStop(0, '#050505');
+      bg.addColorStop(1, '#170b03');
       g.fillStyle = bg;
       g.fillRect(0, 0, W, H);
 
@@ -390,7 +456,7 @@
           this.rr(cx - w / 2 + 3, yTop + 3, Math.max(2, w - 6), 4, 2);
           g.fill();
           if (this.settings.labels !== false && r.w > 16) {
-            g.fillStyle = '#0b0a1f';
+            g.fillStyle = '#050505';
             g.font = `700 ${Math.min(15, r.w * 0.42)}px Fredoka, system-ui, sans-serif`;
             g.fillText(KH.noteName(m), cx, yBottom - 12);
           }
@@ -399,30 +465,64 @@
         if (e.label && e.state !== 'miss') {
           g.save();
           g.globalAlpha = alpha;
-          g.font = '700 18px Fredoka, system-ui, sans-serif';
-          const tw = g.measureText(e.label).width + 18;
+          const sym = e.label.replace(/\s*\+\s*baixo$/, '');
+          const full = KH.chordName(e.label);
+          g.font = '700 19px Fredoka, system-ui, sans-serif';
+          const sw = g.measureText(sym).width;
+          g.font = '500 14px Fredoka, system-ui, sans-serif';
+          const fw = full ? g.measureText(full).width : 0;
+          const tw = sw + (full ? fw + 12 : 0) + 22;
           let x = minX - tw - 8;
           if (x < 4) x = maxX + 8;
-          const y = yBottom - 30;
-          g.fillStyle = 'rgba(255,255,255,0.92)';
-          this.rr(x, y, tw, 26, 13);
+          if (x + tw > W - 4) x = Math.max(4, W - tw - 4);
+          const y = yBottom - 32;
+          g.fillStyle = 'rgba(255,255,255,0.94)';
+          this.rr(x, y, tw, 28, 14);
           g.fill();
-          g.fillStyle = '#1a1440';
-          g.textAlign = 'center';
-          g.fillText(e.label, x + tw / 2, y + 13.5);
+          g.textAlign = 'left';
+          g.fillStyle = '#170b03';
+          g.font = '700 19px Fredoka, system-ui, sans-serif';
+          g.fillText(sym, x + 11, y + 14.5);
+          if (full) {
+            g.fillStyle = '#e8590c';
+            g.font = '500 14px Fredoka, system-ui, sans-serif';
+            g.fillText(full, x + 11 + sw + 12, y + 15);
+          }
           g.restore();
         }
       }
 
       // hit line
       g.save();
-      g.shadowColor = this.waiting ? '#ffe066' : '#7950f2';
+      g.shadowColor = this.waiting ? '#ffffff' : '#ff6a00';
       g.shadowBlur = 16;
-      g.fillStyle = this.waiting ? `rgba(255,224,102,${0.6 + 0.4 * pulse})` : '#b197fc';
+      g.fillStyle = this.waiting ? `rgba(255,255,255,${0.6 + 0.4 * pulse})` : '#ff7a1a';
       g.fillRect(0, kbTop - 3, W, 4);
       g.restore();
 
       this.drawKeyboard(targetSet, pulse);
+
+      // ghost hands showing where to put your fingers for the next notes
+      if (this.settings.hands !== false) {
+        const done = !next;
+        this.hands.draw(
+          g,
+          done ? [] : next.hands,
+          {
+            center: (m) => {
+              const r = this.keyRect(fold(m));
+              return r.x + r.w / 2;
+            },
+            isBlack: (m) => KH.isBlack(m),
+            ww: this.ww,
+            top: kbTop,
+            h: this.kbH,
+            kbBottom: kbTop + this.kbH,
+            bottom: H,
+          },
+          dt || 0.016
+        );
+      }
 
       // particles
       for (const p of this.particles) {
@@ -459,7 +559,7 @@
         g.fillText(nleft > 4 ? '' : String(nleft), W / 2, kbTop * 0.4);
         g.font = '600 20px Fredoka, system-ui, sans-serif';
         g.globalAlpha = 0.85;
-        g.fillText(this.mode === 'wait' ? 'Practice: the notes will wait for you' : 'Get ready — play when the notes hit the line!', W / 2, kbTop * 0.4 + 90);
+        g.fillText(this.mode === 'wait' ? 'Treino: as notas esperam por você' : 'Prepare-se: toque quando as notas chegarem à linha!', W / 2, kbTop * 0.4 + 90);
         g.restore();
       }
 
@@ -469,9 +569,9 @@
         g.fillStyle = '#fff';
         g.font = '800 56px Fredoka, system-ui, sans-serif';
         g.textAlign = 'center';
-        g.fillText('PAUSED', W / 2, H * 0.4);
+        g.fillText('PAUSADO', W / 2, H * 0.4);
         g.font = '500 18px Fredoka, system-ui, sans-serif';
-        g.fillText('Space / Pad 3 to resume', W / 2, H * 0.4 + 46);
+        g.fillText('Espaço / Pad 3 para continuar', W / 2, H * 0.4 + 46);
       }
     }
 
@@ -490,20 +590,27 @@
           if (f.kind === 'bad') return '#ff6b6b';
           if (f.kind === 'good') return '#69db7c';
         }
-        if (held.has(m)) return targetPcs.has(mod12(m)) ? '#69db7c' : black ? '#5c7cfa' : '#91a7ff';
+        if (held.has(m)) return targetPcs.has(mod12(m)) ? '#69db7c' : black ? '#6b6b6b' : '#d4d4d4';
         if (targetSet.has(m)) return KH.pcColor(mod12(m), black ? 45 : 70 + 8 * pulse);
-        return black ? '#1c1b2e' : '#f8f9fa';
+        return black ? '#151515' : '#f8f9fa';
       };
 
       g.fillStyle = '#000';
       g.fillRect(0, top, this.W, h);
+      if (this.handZone) {
+        const hz = g.createLinearGradient(0, top + h, 0, this.H);
+        hz.addColorStop(0, '#141414');
+        hz.addColorStop(1, '#050505');
+        g.fillStyle = hz;
+        g.fillRect(0, top + h, this.W, this.H - top - h);
+      }
       for (const m of WHITES) {
         const r = this.keyRect(m);
         g.fillStyle = fillFor(m, false);
         this.rr(r.x + 1, top + 2, r.w - 2, h - 4, 6);
         g.fill();
         if (this.settings.labels !== false && (m % 12 === 0 || targetSet.has(m))) {
-          g.fillStyle = targetSet.has(m) ? '#1a1440' : '#868e96';
+          g.fillStyle = targetSet.has(m) ? '#170b03' : '#868e96';
           g.font = `700 ${Math.min(16, r.w * 0.38)}px Fredoka, system-ui, sans-serif`;
           g.textAlign = 'center';
           g.textBaseline = 'middle';

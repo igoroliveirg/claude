@@ -9,7 +9,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 620,
     title: 'Keys Hero',
-    backgroundColor: '#0f0c29',
+    backgroundColor: '#0a0a0a',
     titleBarStyle: 'hiddenInset',
     webPreferences: { contextIsolation: true, sandbox: true },
   });
@@ -30,7 +30,7 @@ app.whenReady().then(() => {
     Menu.buildFromTemplate([
       { role: 'appMenu' },
       { role: 'editMenu' },
-      { label: 'View', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] },
+      { label: 'Visualizar', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] },
       { role: 'windowMenu' },
     ])
   );

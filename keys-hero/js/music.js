@@ -22,35 +22,40 @@
     return (parseInt(m[3], 10) + 1) * 12 + pc;
   };
 
+  // Solfège names used in Brazil (Dó, Ré, Mi...).
+  const SOLFEGE = ['Dó', 'Dó sustenido', 'Ré', 'Mi bemol', 'Mi', 'Fá', 'Fá sustenido', 'Sol', 'Lá bemol', 'Lá', 'Si bemol', 'Si'];
+  KH.SOLFEGE = SOLFEGE;
+  KH.solfege = (m) => SOLFEGE[mod12(m)];
+
   KH.INTERVALS = [
-    'root',
-    'minor 2nd (1 half step)',
-    'major 2nd (whole step)',
-    'minor 3rd',
-    'major 3rd',
-    'perfect 4th',
-    'tritone',
-    'perfect 5th',
-    'minor 6th',
-    'major 6th',
-    'minor 7th',
-    'major 7th',
+    'tônica',
+    '2ª menor (1 semitom)',
+    '2ª maior (1 tom)',
+    '3ª menor',
+    '3ª maior',
+    '4ª justa',
+    'trítono',
+    '5ª justa',
+    '6ª menor',
+    '6ª maior',
+    '7ª menor',
+    '7ª maior',
   ];
 
   // Chord types: suffix -> intervals in half steps from the root.
   KH.CHORD_TYPES = {
-    '': { iv: [0, 4, 7], name: 'major', feel: 'bright, happy, stable', formula: 'Root + 4 + 3' },
-    m: { iv: [0, 3, 7], name: 'minor', feel: 'darker, sad, emotional', formula: 'Root + 3 + 4' },
-    dim: { iv: [0, 3, 6], name: 'diminished', feel: 'tense, spooky', formula: 'Root + 3 + 3' },
-    aug: { iv: [0, 4, 8], name: 'augmented', feel: 'dreamy, unresolved', formula: 'Root + 4 + 4' },
-    sus2: { iv: [0, 2, 7], name: 'suspended 2nd', feel: 'open, floating', formula: 'Root + 2 + 5' },
-    sus4: { iv: [0, 5, 7], name: 'suspended 4th', feel: 'open, wants to resolve', formula: 'Root + 5 + 2' },
-    '7': { iv: [0, 4, 7, 10], name: 'dominant 7th', feel: 'bluesy, wants to move', formula: 'Major + minor 7th' },
-    maj7: { iv: [0, 4, 7, 11], name: 'major 7th', feel: 'dreamy, jazzy', formula: 'Major + major 7th' },
-    m7: { iv: [0, 3, 7, 10], name: 'minor 7th', feel: 'smooth, mellow', formula: 'Minor + minor 7th' },
-    '6': { iv: [0, 4, 7, 9], name: 'major 6th', feel: 'sweet, vintage', formula: 'Major + 6th' },
-    m6: { iv: [0, 3, 7, 9], name: 'minor 6th', feel: 'mysterious', formula: 'Minor + 6th' },
-    add9: { iv: [0, 2, 4, 7], name: 'add 9', feel: 'shimmering, modern pop', formula: 'Major + 9th' },
+    '': { iv: [0, 4, 7], name: 'maior', short: 'maior', feel: 'brilhante, alegre, estável', formula: 'Tônica + 4 + 3' },
+    m: { iv: [0, 3, 7], name: 'menor', short: 'menor', feel: 'mais escuro, triste, emotivo', formula: 'Tônica + 3 + 4' },
+    dim: { iv: [0, 3, 6], name: 'diminuto', short: 'diminuto', feel: 'tenso, misterioso', formula: 'Tônica + 3 + 3' },
+    aug: { iv: [0, 4, 8], name: 'aumentado', short: 'aumentado', feel: 'sonhador, sem resolução', formula: 'Tônica + 4 + 4' },
+    sus2: { iv: [0, 2, 7], name: 'com 2ª suspensa', short: 'com 2ª suspensa', feel: 'aberto, flutuante', formula: 'Tônica + 2 + 5' },
+    sus4: { iv: [0, 5, 7], name: 'com 4ª suspensa', short: 'com 4ª suspensa', feel: 'aberto, pede para resolver', formula: 'Tônica + 5 + 2' },
+    '7': { iv: [0, 4, 7, 10], name: 'com sétima (dominante)', short: 'com sétima', feel: 'blueseiro, pede movimento', formula: 'Maior + 7ª menor' },
+    maj7: { iv: [0, 4, 7, 11], name: 'com sétima maior', short: 'com sétima maior', feel: 'sonhador, jazzístico', formula: 'Maior + 7ª maior' },
+    m7: { iv: [0, 3, 7, 10], name: 'menor com sétima', short: 'menor com sétima', feel: 'suave, aveludado', formula: 'Menor + 7ª menor' },
+    '6': { iv: [0, 4, 7, 9], name: 'com sexta', short: 'com sexta', feel: 'doce, vintage', formula: 'Maior + 6ª' },
+    m6: { iv: [0, 3, 7, 9], name: 'menor com sexta', short: 'menor com sexta', feel: 'misterioso', formula: 'Menor + 6ª' },
+    add9: { iv: [0, 2, 4, 7], name: 'com nona adicionada', short: 'com nona', feel: 'cintilante, pop moderno', formula: 'Maior + 9ª' },
   };
 
   // Build a chord. root like "C4", type suffix, inversion 0/1/2.
@@ -62,6 +67,47 @@
     return { notes, label, root: mod12(r), type };
   };
 
+  // Portuguese name for a chord symbol: "Am" -> "Lá menor", "G/B" -> "Sol maior com baixo em Si".
+  const PC_OF = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const parsePc = (s) => {
+    const m = /^([A-G])([#b♯♭]?)/.exec(s);
+    if (!m) return null;
+    let pc = PC_OF[m[1]];
+    if (m[2] === '#' || m[2] === '♯') pc++;
+    if (m[2] === 'b' || m[2] === '♭') pc--;
+    return { pc: mod12(pc), len: m[0].length };
+  };
+  KH.chordName = function (label) {
+    if (!label) return '';
+    let s = String(label).trim();
+    let withBass = false;
+    if (/\+\s*baixo$/.test(s)) {
+      withBass = true;
+      s = s.replace(/\s*\+\s*baixo$/, '');
+    }
+    const [main, slash] = s.split('/');
+    const r = parsePc(main);
+    if (!r) return '';
+    const suf = main.slice(r.len);
+    const t = KH.CHORD_TYPES[suf];
+    let out;
+    if (t) out = SOLFEGE[r.pc] + ' ' + t.short;
+    else {
+      // anything else (Brazilian cifra symbols, extensions): describe it
+      const c = KH.parseChord && KH.parseChord(main);
+      if (!c || !c.ok) return '';
+      const q = c.third === 3 ? (c.fifth === 6 ? (c.seventh === 10 ? 'meio-diminuto' : 'diminuto') : 'menor') : c.third === 5 ? 'com 4ª suspensa' : c.third === 2 ? 'com 2ª suspensa' : c.fifth === 8 ? 'aumentado' : 'maior';
+      const sev = c.seventh === 11 ? ' com sétima maior' : c.seventh === 10 && q !== 'meio-diminuto' ? ' com sétima' : c.seventh === 9 ? ' com sétima diminuta' : '';
+      out = SOLFEGE[r.pc] + ' ' + q + sev + (c.ext.length ? ' e tensões' : '');
+    }
+    if (slash) {
+      const b = parsePc(slash);
+      if (b) out += ' com baixo em ' + SOLFEGE[b.pc];
+    }
+    if (withBass) out += ' + baixo';
+    return out;
+  };
+
   // Detect what the player is holding. Returns {name, detail, kind}.
   KH.detect = function (midiNotes) {
     if (!midiNotes.length) return null;
@@ -69,14 +115,15 @@
     const bass = mod12(sorted[0]);
     const pcs = [...new Set(sorted.map(mod12))];
     if (pcs.length === 1) {
-      return { kind: 'note', name: NAMES[pcs[0]], detail: 'single note', root: pcs[0], pcs };
+      return { kind: 'note', name: NAMES[pcs[0]], full: SOLFEGE[pcs[0]], detail: 'nota única', root: pcs[0], pcs };
     }
     if (pcs.length === 2) {
       const iv = mod12(pcs.find((p) => p !== bass) - bass);
       return {
         kind: 'interval',
         name: NAMES[bass] + ' + ' + NAMES[mod12(bass + iv)],
-        detail: iv + ' half steps · ' + KH.INTERVALS[iv],
+        full: SOLFEGE[bass] + ' + ' + SOLFEGE[mod12(bass + iv)],
+        detail: iv + ' semitons · ' + KH.INTERVALS[iv],
         root: bass,
         pcs,
       };
@@ -91,21 +138,22 @@
       }
     }
     if (!matches.length) {
-      return { kind: 'cluster', name: pcs.map((p) => NAMES[p]).join(' '), detail: 'not a standard chord (yet!)', pcs };
+      return { kind: 'cluster', name: pcs.map((p) => NAMES[p]).join(' '), full: pcs.map((p) => SOLFEGE[p]).join(' · '), detail: 'ainda não é um acorde conhecido', pcs };
     }
     // Prefer the interpretation whose root is the bass note.
     matches.sort((a, b) => (a.root === bass ? -1 : 0) - (b.root === bass ? -1 : 0));
     const best = matches[0];
     let name = NAMES[best.root] + best.suf;
-    let inv = 'root position';
+    let inv = 'posição fundamental';
     if (best.root !== bass) {
       name += '/' + NAMES[bass];
       const bassIv = mod12(bass - best.root);
-      inv = bassIv <= 4 ? '1st inversion' : bassIv <= 8 ? '2nd inversion' : '3rd inversion';
+      inv = bassIv <= 4 ? '1ª inversão' : bassIv <= 8 ? '2ª inversão' : '3ª inversão';
     }
     return {
       kind: 'chord',
       name,
+      full: KH.chordName(name),
       detail: best.t.name + ' · ' + inv,
       feel: best.t.feel,
       formula: best.t.formula,
@@ -115,7 +163,9 @@
     };
   };
 
-  // Colour for a pitch class: a rainbow around the octave, like guitar-game gems.
+  // Colour for a pitch class (gem colour of falling notes and highlighted keys).
+  // The notes keep a rainbow (one colour per note name) even though the rest
+  // of the interface is black, orange and white.
   KH.pcHue = (pc) => (mod12(pc) * 30 + 200) % 360;
   KH.pcColor = (pc, l = 60, a = 1) => `hsla(${KH.pcHue(pc)}, 90%, ${l}%, ${a})`;
 })();

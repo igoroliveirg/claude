@@ -70,7 +70,9 @@
     },
 
     onMessage(inp, e) {
-      if (this.selectedId !== 'all' && inp.id !== this.selectedId) return;
+      // Only filter by the chosen device while it is actually connected: device
+      // IDs can change after a replug or sleep, which would otherwise mute all keys.
+      if (this.selectedId !== 'all' && inp.id !== this.selectedId && this.devices.some((d) => d.id === this.selectedId)) return;
       const [st, d1, d2] = e.data;
       const cmd = st & 0xf0;
       const ch = st & 0x0f;

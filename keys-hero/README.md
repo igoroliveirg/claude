@@ -76,3 +76,23 @@ You can also pick any root and type to see and hear how it's built. A cheat shee
 - `js/input.js`: Web MIDI and computer-keyboard input (MPK pads on channel 10)
 - `js/audio.js`: built-in synth
 - `js/app.js`: screens, progress (saved in the browser), settings
+
+## Mãos 3D (3D ghost hands)
+
+The ghost hands are rigged 3D models rendered with three.js and posed in real time with inverse kinematics so each fingertip lands on its key.
+
+- Models: `models/right-hand.glb` and `models/left-hand.glb`, adapted in Blender from the WebXR Input Profiles "generic-hand" assets (MIT License, © 2019 Amazon; see `models/LICENSE-hands.md`). The adaptation chains the finger joints into proper bone hierarchies, reorients the hands to a palm-down frame, subdivides and smooths the mesh, and adds a skin material.
+- Source: `src/hands3d.js`. After changing it or the models, run `npm run build:hands` to regenerate `js/hands3d.js` (`npm run build:mac` does this automatically).
+- If WebGL is unavailable the app falls back to the 2D outline hands in `js/hands.js`.
+
+## Biblioteca, níveis e prática adaptativa
+
+- **Biblioteca** (`js/library/*.js`, empacotada em `js/library.js` por `npm run build:library`):
+  progressões de acordes de músicas famosas (sem letra nem melodia) e músicas de
+  domínio público com melodia. Valide com `node tools/validate-library.js`.
+- **Arranjador** (`js/arrange.js`): cada música vira 4 níveis (Iniciante → Difícil),
+  em qualquer tom, com banda (bateria + baixo) no estilo da música.
+- **Colar cifra** (`js/cifra.js`): cole uma cifra com acordes sobre a letra; a letra vira karaokê e fica só no seu computador.
+- **Piano**: Salamander Grand Piano (CC-BY 3.0, ver `samples/LICENSE-piano.md`), embutido em `js/piano-samples.js` por `tools/embed-samples.js`.
+- **Prática adaptativa**: dicas do que melhorar, loop do trecho difícil (70% → 100%), tempo que sobe sozinho, ouvir sua versão.
+- **Jam**, **Treino do dia** com sequência de dias 🔥.
