@@ -28,15 +28,25 @@ Em **Jam**, escolha uma progressão, um ritmo e um andamento. Improvise nas tecl
 
 ## Biblioteca
 
-Busque uma música ou artista e clique em **Ouvir trecho**. O app toca até quatro compassos e destaca cada nota ou acorde na ordem em que aparece, inclusive as repetições. O trecho segue a parte, o tom e o nível escolhidos. Clique no coração para guardar a música em **Favoritas**.
+Busque pelo nome da música ou do artista. Cada linha indica a versão disponível. Use o coração para adicioná-la a **Favoritas**.
 
-- Em **Todos os gêneros → Com melodia**, você encontra as 72 músicas com melodia escrita. Elas começam em **Melodia**. Se escolher **Acordes**, a banda toca a melodia enquanto você acompanha.
-- As outras 487 músicas são **arranjos de acordes**. O app gera o acompanhamento com instrumentos virtuais a partir da cifra, do ritmo e do andamento. A biblioteca não inclui gravações dos artistas nem faixas vocais.
-- Cada música abre no tom da cifra. Em **Acordes**, escolha **Simplificado** quando houver uma opção com menos teclas pretas. O filtro **Só acordes que sei** procura um tom com acordes que você já conhece. Ao começar a tocar, o app guarda sua escolha para aquela música.
+### Tocar com um MIDI
 
-Com a banda ligada, a contagem de entrada toca um compasso do arranjo. Em **Treino**, o piano espera você acertar. Em **Jogar**, a música continua no andamento escolhido. A faixa acima do piano mostra o tom, o compasso e as próximas notas ou acordes.
+Em uma música com arquivo local, clique em **Ouvir MIDI** e arraste a barra para ir direto à parte que quer treinar. A prévia toca o arquivo todo. O arranjo didático de *Time* do EDEA usa 66 bpm na reprodução (100 bpm no arquivo). Os demais seguem o andamento do arranjo. Os timbres vêm do banco de instrumentos do app. Uma linha de voz em MIDI soa como um instrumento. As versões podem diferir da gravação do artista em tom, duração, estrutura e instrumentação.
 
-[Ver a prévia de uma música](docs/trecho.png) · [Ver a sequência durante o treino](docs/sequencia.png)
+- Em **Guia de piano**, pratique uma parte por compasso. Para seguir um só instrumento, selecione a faixa pelo nome e canal. **Só esta faixa** permite ouvir sua entrada isoladamente antes de voltar à banda. Em arquivos com uma única parte, ela aparece diretamente no seletor.
+- O nível adapta as notas do exercício às 25 teclas. A banda conserva as oitavas, a dinâmica e as mudanças de andamento do arquivo. **Tom do MIDI** desfaz a transposição. A percussão mantém o tom.
+- **Acordes estimados** usa as notas do arranjo para sugerir tríades e acordes com sétima. Confira a harmonia de ouvido. Para estudar os acordes escritos, escolha **Cifra**.
+- **MIDI da partitura** identifica uma conversão de uma partitura instrumental. **Trecho em MIDI**, **Trecho da partitura**, **Tema em MIDI**, **Solo em MIDI** e **Solo da partitura** identificam versões parciais. **MIDI de estudo** é um acompanhamento instrumental gerado para a cifra, sem a melodia original. Comece por **Acordes da cifra** ou ouça cada instrumento em separado.
+- Use **Vincular MIDI** ou **Trocar MIDI** para selecionar um arquivo de formato 0 ou 1 (`.mid`, `.midi` ou `.kar` com base de tempo em pulsos por semínima, até 4 MB, 30 minutos e 65 mil notas). A cópia pessoal aparece como **Meu MIDI**. **Remover MIDI** restaura a versão anterior e preserva o arquivo de origem.
+
+Em **Treino**, a música espera você acertar. Em **Jogar com a banda**, siga o andamento. A prévia e o jogo usam o mesmo mapa de tempo do arquivo. Os filtros **Com MIDI**, **MIDI da música** e **MIDI de estudo** aparecem de acordo com o conteúdo instalado.
+
+### Estudar pela cifra
+
+Sem um MIDI local, a biblioteca funciona com as 559 cifras, 72 delas também com melodia escrita. Clique em **Ouvir trecho** para ouvir até quatro compassos e acompanhar as notas ou acordes. Em **Acordes**, escolha **Simplificado** quando houver um tom com menos teclas pretas. **Só acordes que sei** procura uma transposição da cifra com acordes que você já conhece. O app guarda sua escolha ao começar a tocar.
+
+[Ver uma prévia de cifra](docs/trecho.png) · [Ver a sequência durante o treino](docs/sequencia.png)
 
 ## Eco musical
 
@@ -88,6 +98,31 @@ Conecte o **AKAI MPK Mini** por USB. A barra superior mostra a entrada MIDI e pe
 
 Em **Biblioteca → Importar cifra**, cole os acordes acima de cada linha da letra. Confira o tom e o andamento antes de salvar. As cifras, as favoritas, os ajustes e o progresso ficam no armazenamento local do app, na chave `keyshero.v1`. O disco do dia guarda um trecho do exercício para reproduzi-lo com o piano do app. O Eco não grava o microfone. A opção **Apagar progresso** remove os discos, as revisões e os resultados e mantém suas cifras, favoritas e preferências.
 
+Os MIDIs vinculados pela interface ficam no IndexedDB local `keyshero-midi`. A biblioteca instalada fica em `~/Library/Application Support/Keys Hero/MIDI`. O app toca os arranjos offline. Os arquivos de terceiros não fazem parte deste repositório.
+
+## Instalar a biblioteca MIDI local
+
+Depois de executar `npm ci` na pasta `keys-hero`, use Python 3.9 ou superior para montar a biblioteca. Cada exemplo abaixo pode ser usado por conta própria.
+
+```sh
+# Gerar os acompanhamentos de estudo
+npm run midi:install
+
+# Acrescentar versões verificadas a partir de arquivos que você já tem
+npm run midi:install -- --from-dir "$HOME/Music/MIDI"
+
+# Combinar o arquivo original do Lakh com outros MIDIs locais
+npm run midi:install -- --lakh "$HOME/Downloads/lmd_full.tar.gz" --from-dir "$HOME/Music/MIDI"
+```
+
+O [instalador](tools/install-midi.py) lê os arquivos locais, identifica as versões avaliadas pelo SHA-256 do [catálogo](tools/midi-catalog.json) e grava um arquivo por música, `sources.json` e os créditos. Ele mantém os arquivos diferentes já encontrados no destino. Reinicie o app após a instalação. O menu **Ir → Mostrar arranjos no Finder** localiza os arquivos e o relatório, quando disponível. Para uma versão diferente, use **Vincular MIDI** dentro da música. Para testar em outra pasta, passe `--target "/caminho/da/pasta"`.
+
+Rode `npm run midi:check` para validar os arquivos instalados. O teste compara as aberturas, os arranjos e os exercícios iniciais e percorre os quatro níveis de cada parte. Use `npm run midi:check -- --html` para gerar o relatório pesquisável `Arranjos.html` na pasta dos arquivos. Para conferir outra pasta, use `npm run midi:check -- "/caminho/da/pasta"`.
+
+Consulte as condições de cada fonte antes de usar ou compartilhar arranjos. As entradas com `md5` identificam a seleção do [Lakh MIDI Dataset v0.1](https://colinraffel.com/projects/lmd/), de Colin Raffel ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [tese de doutorado, Columbia University, 2016](https://colinraffel.com/publications/thesis.pdf)). O instalador conserva os arquivos desse conjunto. O leitor ajusta o volume na reprodução e limita notas sem fim nas versões sinalizadas. Os direitos sobre as músicas e os arranjos individuais podem pertencer a outros titulares. As demais fontes, incluindo a [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/dbformat/dbcontent.html), constam no catálogo.
+
+A versão local de *Time*, de Hans Zimmer, usa o [arranjo educacional do EDEA](https://edea.juntadeandalucia.es/bancorecursos/file/f569398c-1eff-4244-83f1-8e6ddc9bff84/1/es-an_2018012212_9190653.zip/9_time_inception_msica_de_hans_zimmer.html), da Junta de Andalucía ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). As partituras do GTP Tabs foram convertidas com [alphaTab](https://www.alphatab.net/). *Cool Blues* usa o [solo transcrito por Jeff McGregor](https://openjazzbook.com/assets/transcriptions/charlie-parker-cool-blues-2/charlie-parker-cool-blues.pdf) com acompanhamento de estudo.
+
 ## Executar e compilar
 
 No macOS, com Node.js e npm instalados, abra a pasta `keys-hero` e execute
@@ -117,6 +152,8 @@ Execute `npm test` para comparar as sequências e prévias do catálogo, conferi
 - [Agenda de revisão e reconhecimento](js/recall.js), [telas de memorização](js/memory.js) e [estilos e ilustrações dos cartões](memory.css).
 - [Lições](js/lessons.js), [motor do jogo](js/game.js), [entrada MIDI](js/input.js), [detecção de acordes](js/music.js) e [áudio](js/audio.js) controlam o treino.
 - [Biblioteca](js/library/) e [arranjador](js/arrange.js) combinam progressões de acordes e melodias de domínio público. Rode `npm run build:library` depois de alterar os dados. [Importação de cifras](js/cifra.js) processa a letra e os acordes localmente.
+- [Leitor MIDI](js/midi.js), [guia e redução para teclado](js/midi-score.js), [prévia](js/midi-player.js) e [biblioteca local](js/midi-library.js). Os [acompanhamentos de estudo](tools/study-parts.js) usam o [gerador de MIDI](tools/write-study-midi.js).
+- O [sintetizador General MIDI](js/gm.js) usa os 128 programas e kits de percussão do FluidR3Mono, incluído com o MuseScore 2.1 ([licença e créditos](samples/LICENSE-gm.md), [empacotamento](tools/pack-gm.js)). Extensões de percussão específicas de certos teclados podem não ter som equivalente.
 - [Mãos 3D](src/hands3d.js) usam Three.js e cinemática inversa. Os modelos foram adaptados no Blender a partir de WebXR Input Profiles, *generic-hand* (MIT, © 2019 Amazon, [licença](models/LICENSE-hands.md)). Rode `npm run build:hands` ao alterar o código ou os modelos. Sem WebGL, o app usa as [mãos 2D](js/hands.js).
 - O áudio usa amostras de **Salamander Grand Piano V3**, de Alexander Holm, distribuídas com Tone.js ([CC BY 3.0](samples/LICENSE-piano.md)). O [script de incorporação](tools/embed-samples.js) gera `js/piano-samples.js`.
 - [Identidade visual, capas e imagem do piano](docs/artwork.md).

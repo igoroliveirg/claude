@@ -1,6 +1,7 @@
 // Electron wrapper: turns Keys Hero into a native macOS app with MIDI access.
-const { app, BrowserWindow, session, Menu, shell } = require('electron');
+const { app, BrowserWindow, session, Menu, shell, ipcMain } = require('electron');
 const path = require('path');
+const fs = require('node:fs');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -25,6 +26,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  require('./midi-files')(app, ipcMain);
   // Allow the MIDI keyboard (AKAI MPK Mini) without a prompt.
   const ok = new Set(['midi', 'midiSysex']);
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(ok.has(perm)));
@@ -35,6 +37,8 @@ app.whenReady().then(() => {
     label, accelerator,
     click: (_item, win) => win?.webContents.send('menu-action', action),
   });
+  const midiFolder = path.join(app.getPath('userData'), 'MIDI');
+  const report = path.join(midiFolder, 'Arranjos.html');
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       { label: app.name, submenu: [
@@ -53,6 +57,8 @@ app.whenReady().then(() => {
       { label: 'Ir', submenu: [
         command('Voltar', 'CmdOrCtrl+[', 'back'),
         command('Buscar na biblioteca', 'CmdOrCtrl+F', 'search'),
+        { label: 'Mostrar arranjos no Finder', enabled: fs.existsSync(midiFolder),
+          click: () => shell.showItemInFolder(fs.existsSync(report) ? report : midiFolder) },
         { type: 'separator' },
         command('Hoje', 'CmdOrCtrl+1', 'home'),
         command('Lições', 'CmdOrCtrl+2', 'map'),

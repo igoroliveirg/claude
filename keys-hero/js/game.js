@@ -26,9 +26,33 @@
   };
 
   const DRUMS = new Set(['kick', 'snare', 'hat', 'rim', 'shaker']);
-  KH.fireBacking = (b, durS, bus) => {
-    if (DRUMS.has(b.kind)) KH.Audio.drum(b.kind, b.vel || 1, bus?.output);
-    else for (const m of b.notes) KH.Audio.tone(m, durS, b.kind, b.vel ?? (b.kind === 'lead' ? 100 : 85), bus?.output);
+  KH.fireBacking = (b, durS, bus, when) => {
+    const audio = KH.Audio;
+    if (b.kind === 'midi') {
+      if (!audio.enabled) return;
+      audio.init();
+      if (!audio.ctx) return;
+      if (KH.GM?.play(audio.ctx, bus?.mix || bus?.output || audio.master, b, when ?? audio.ctx.currentTime, durS)) return;
+      // Decoding may still be underway on the first render of a new instrument.
+      if (b.channel === 9) {
+        // Extension keys outside this drum bank have no standard equivalent.
+        if (b.m < 27 || b.m > 87) return;
+        const kind = b.m <= 36 ? 'kick' : [38, 40].includes(b.m) ? 'snare' : b.m === 37 ? 'rim' : 'hat';
+        return audio.drum(kind, b.vel / 140, bus?.output, when);
+      }
+      const family = b.program >> 3;
+      const kind = family === 4 ? 'bass' : family === 3 ? 'pluck' : family === 6 ? 'pad' : 'keys';
+      return audio.tone(b.m, durS, kind, b.vel * .78, bus?.output, when);
+    }
+    if (DRUMS.has(b.kind)) audio.drum(b.kind, b.vel || 1, bus?.output, when);
+    else for (const m of b.notes) audio.tone(m, durS, b.kind, b.vel ?? (b.kind === 'lead' ? 100 : 85), bus?.output, when);
+  };
+
+  KH.songTimeline = (song, speed = 1) => {
+    const spb = 60 / (song.bpm * speed);
+    const at = t => song.time && t >= 0 ? song.time.at(t) / speed : t * spb;
+    const beat = s => song.time && s >= 0 ? song.time.beat(s * speed) : s / spb;
+    return { at, beat, duration: (t, d) => at(t + d) - at(t) };
   };
 
   class Game {
@@ -44,12 +68,13 @@
       this.speed = speed;
       this.bpm = lesson.song.bpm * speed;
       this.spb = 60 / this.bpm;
+      this.clock = KH.songTimeline(lesson.song, speed);
       this.events = lesson.song.events
         .map((e, i) => ({
           ...e,
           i,
-          time: e.t * this.spb,
-          durS: (e.dur || 1) * this.spb,
+          time: this.clock.at(e.t),
+          durS: this.clock.duration(e.t, e.dur || 1),
           pcs: [...new Set(e.notes.map(mod12))],
           state: 'pending',
           hitAt: 0,
@@ -67,19 +92,22 @@
       this.band = settings.band !== false;
       this.hasDrums = this.band && !!lesson.song.hasDrums;
       this.backing = this.band
-        ? (lesson.song.backing || []).map((b) => ({ ...b, time: b.t * this.spb, durS: (b.dur || 0.5) * this.spb }))
+        ? (lesson.song.backing || []).map((b) => ({ ...b, time: this.clock.at(b.t), durS: this.clock.duration(b.t, b.dur || 0.5) }))
         : [];
       this.bIdx = 0;
       // karaoke lines (imported cifras)
-      this.lyrics = (lesson.lyrics || []).map((l) => ({ ...l, time: l.t * this.spb })).sort((a, b) => a.time - b.time);
+      this.lyrics = (lesson.lyrics || []).map((l) => ({ ...l, time: this.clock.at(l.t) })).sort((a, b) => a.time - b.time);
       // everything you play, in song time, so you can listen back
       this.rec = [];
       for (const b of this.backing) this.endTime = Math.max(this.endTime, b.time + Math.min(b.durS, 2) + 0.5);
-      const count = lesson.lib ? (lesson.song.meter || 4) : 4;
+      const count = lesson.lib ? Math.round(lesson.song.meter || 4) : 4;
+      if (lesson.song.midi && this.band) {
+        this.endTime = Math.max(this.endTime, this.clock.at(lesson.song.length) + .35);
+      }
       this.leadIn = count * this.spb;
       // Wait mode stops at the very first target. Let the player hear the
       // opening bar during the count-in in both modes, before scoring starts.
-      this.demonstrate = !!lesson.lib && this.band && !opts.loop;
+      this.demonstrate = !!lesson.lib && this.band && !opts.loop && !lesson.song.midi;
       if (this.demonstrate) {
         const { score } = KH.songDemo(lesson, count);
         const cue = score.filter(b => b.notes).map(b => ({
@@ -87,7 +115,8 @@
         }));
         this.backing = cue.concat(this.backing);
       }
-      this.bus = this.band ? KH.Audio.bus() : null;
+      this.bus = this.band ? KH.Audio.bus(lesson.song.midiGain) : null;
+      if (lesson.song.midi && this.band) KH.Midi.prepare(lesson.song);
       this.t = -this.leadIn;
       this.window = 0.3;
       this.lookahead = mode === 'wait' ? 3.4 : 3.0;
@@ -152,7 +181,7 @@
       this.lastTs = performance.now();
       const loop = (ts) => {
         if (!this.running) return;
-        const dt = Math.min(0.05, (ts - this.lastTs) / 1000);
+        const dt = Math.max(0, Math.min(.25, (ts - this.lastTs) / 1000));
         this.lastTs = ts;
         if (!this.paused) this.update(dt);
         if (!this.paused) this.draw(dt);
@@ -176,7 +205,9 @@
       if (this.paused) {
         this.bus?.stop();
         this.bus = null;
-      } else if (this.band) this.bus = KH.Audio.bus();
+        // A pause cancels already scheduled notes in the lookahead window.
+        while (this.bIdx && this.backing[this.bIdx - 1].time > this.t) this.bIdx--;
+      } else if (this.band) this.bus = KH.Audio.bus(this.lesson.song.midiGain);
       this.lastTs = performance.now();
       return this.paused;
     }
@@ -195,12 +226,12 @@
           this.waiting = next;
         } else this.waiting = null;
       }
-      const beat = Math.floor(nt / this.spb + 1e-6);
+      const beat = Math.floor(this.clock.beat(nt) + 1e-6);
       if (beat > this.lastBeat) {
         this.lastBeat = beat;
         const counting = nt < 0;
         const meter = this.lesson.song.meter || 4;
-        if (counting || (this.settings.metronome && !this.hasDrums)) KH.Audio.click(((beat % meter) + meter) % meter === 0);
+        if (counting || (this.settings.metronome && !this.hasDrums)) KH.Audio.click(((beat % meter) + meter) % meter === 0, undefined, this.bus?.output);
       }
       this.t = nt;
       this.playBacking();
@@ -249,13 +280,17 @@
     // pauses with the clock and joins in again once you play the waiting note.
     playBacking() {
       const B = this.backing;
-      const hold = this.waiting ? this.waiting.time - 1e-4 : Infinity;
+      const target = this.mode === 'wait' && this.nextPending();
+      // In a MIDI performance the target itself can be the whole melody.
+      // Sound its onset once, then wait without scheduling the next one.
+      const hold = target ? target.time + (this.lesson.song.midi ? .0001 : -.0001) : Infinity;
+      const now = KH.Audio.ctx?.currentTime || 0;
       while (this.bIdx < B.length) {
         const b = B[this.bIdx];
-        if (b.time > this.t || b.time >= hold) break;
+        if (b.time > this.t + .09 || b.time >= hold) break;
         this.bIdx++;
         if (this.t - b.time > 0.25) continue; // skipped while paused, don't burst
-        KH.fireBacking(b, b.durS, this.bus);
+        KH.fireBacking(b, b.durS, this.bus, now + Math.max(0, b.time - this.t));
       }
     }
 
@@ -459,9 +494,9 @@
       }
 
       // beat lines
-      const firstBeat = Math.ceil(now / this.spb);
-      for (let b = firstBeat; b * this.spb < now + this.lookahead; b++) {
-        const y = kbTop - (b * this.spb - now) * pps;
+      const firstBeat = Math.ceil(this.clock.beat(now));
+      for (let b = firstBeat; this.clock.at(b) < now + this.lookahead; b++) {
+        const y = kbTop - (this.clock.at(b) - now) * pps;
         const first = b % (this.lesson.song.meter || 4) === 0;
         g.fillStyle = first ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)';
         g.fillRect(0, y, W, first ? 1.5 : 1);

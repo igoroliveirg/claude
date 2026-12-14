@@ -66,7 +66,17 @@
       const [, id, part, lv, tr] = key.split(':');
       const e = lib(id);
       if (!e) return null;
-      it = KH.arrangeSong(e, { part, level: +lv, transpose: +tr || 0, key, band: true });
+      if (KH.Midi.isPart(part)) {
+        const score = KH.MidiLibrary.read(e);
+        if (!score || (part === 'midi-chords' && !score.study && !score.canEstimate) ||
+          (part.startsWith('midi-') && part !== 'midi-chords' &&
+          !score.playable.some(p => p.id === part))) return null;
+        it = KH.Midi.play(e, score, part, +lv, +tr || 0);
+        const mixes = Object.keys(itemCache).filter(k => itemCache[k]?.song.midi);
+        if (mixes.length >= 8) delete itemCache[mixes[0]];
+      } else {
+        it = KH.arrangeSong(e, { part, level: +lv, transpose: +tr || 0, key, band: true });
+      }
       it.key = key;
       it.progKey = `lib:${id}:${part}:${lv}`;
       it.lib = e;
@@ -154,7 +164,7 @@
   }
   const missingText = (f) => f.missing.map(KH.triadName).join(', ');
   const learnChords = (it) => {
-    if (it.part === 'melody') return;
+    if (it.part === 'melody' || (it.song.midi && !KH.Midi.isChords(it.part))) return;
     const set = new Set(state.learned);
     it.chords.forEach((c) => {
       const id = KH.triadId(c);
@@ -226,24 +236,44 @@
   let stopTake = null;
   function playTake(r, it, onDone) {
     if (stopTake) stopTake();
-    const bus = KH.Audio.bus();
-    const timers = [];
-    const t0 = Math.min(0, ...r.rec.map((n) => n.t));
-    const at = (sec, fn) => timers.push(setTimeout(fn, Math.max(0, (sec - t0) * 1000)));
-    for (const b of it.song.backing) at(b.t * r.spb, () => KH.fireBacking(b, (b.dur || 0.5) * r.spb, bus));
-    for (const n of r.rec) at(n.t, () => (n.off ? KH.Audio.noteOff(n.note) : KH.Audio.noteOn(n.note, n.vel)));
-    const end = Math.max(...r.rec.map((n) => n.t), ...it.song.backing.map((b) => b.t * r.spb), 0) + 1.5;
-    at(end, () => {
+    const song = it.song;
+    const bus = KH.Audio.bus(song.midiGain);
+    const speed = 60 / (song.bpm * r.spb);
+    const clock = KH.songTimeline(song, speed);
+    const backing = state.settings.band === false ? [] : song.backing;
+    const start = Math.min(0, r.rec[0]?.t || 0);
+    const clockNow = () => KH.Audio.ctx?.currentTime ?? performance.now() / 1000;
+    let index = 0, player = 0, timer, origin;
+    let end = Math.max(0, r.rec.at(-1)?.t || 0);
+    for (const b of backing) end = Math.max(end, clock.at(b.t + (b.dur || .5)));
+    const stop = () => {
       bus?.stop();
-      stopTake = null;
-      onDone && onDone();
-    });
-    stopTake = () => {
-      bus?.stop();
-      timers.forEach(clearTimeout);
-      [...KH.Audio.voices.keys()].forEach((m) => KH.Audio.noteOff(m, true));
+      clearTimeout(timer);
+      for (const m of KH.Audio.voices.keys()) KH.Audio.noteOff(m, true);
       stopTake = null;
     };
+    const tick = () => {
+      if (stopTake !== stop) return;
+      const now = clockNow();
+      const t = now - origin;
+      while (index < backing.length && clock.at(backing[index].t) <= t + .12) {
+        const b = backing[index++];
+        const onset = clock.at(b.t);
+        if (onset >= t - .25) KH.fireBacking(b, clock.duration(b.t, b.dur || .5), bus, origin + onset);
+      }
+      while (player < r.rec.length && r.rec[player].t <= t) {
+        const n = r.rec[player++];
+        if (n.off) KH.Audio.noteOff(n.note);
+        else KH.Audio.noteOn(n.note, n.vel);
+      }
+      if (t < end + .75) timer = setTimeout(tick, 12);
+      else { stop(); onDone?.(); }
+    };
+    stopTake = stop;
+    KH.Midi.prepare(song).then(() => {
+      origin = clockNow() - start + .025;
+      tick();
+    });
     return stopTake;
   }
 
@@ -308,8 +338,12 @@
       ...it,
       song: {
         ...it.song,
-        events: it.song.events.filter(inR).map((e) => ({ ...e, t: e.t - t0 })),
-        backing: it.song.backing.filter(inR).map((b) => ({ ...b, t: b.t - t0 })),
+        time: it.song.time?.shift(t0),
+        length: t1 - t0,
+        events: it.song.events.filter(inR).map((e) => ({ ...e, t: e.t - t0,
+          ...(it.song.midi ? { dur: Math.min(e.dur, t1 - e.t) } : {}) })),
+        backing: it.song.midi ? KH.Midi.region(it.song, t0, t1)
+          : it.song.backing.filter(inR).map((b) => ({ ...b, t: b.t - t0 })),
       },
       lyrics: (it.lyrics || []).filter(inR).map((l) => ({ ...l, t: l.t - t0 })),
     };
@@ -1058,10 +1092,11 @@
   screens.game = (el, arg) => {
     const { key, mode, idx, from, source, loop } = arg;
     const base = item(key);
+    if (!base) return show('songs');
     const lesson = loop ? sliceItem(base, loop.t0, loop.t1) : base;
     // tempo: loops climb from 70%; Play uses the adaptive tempo per song/level
     const pk = base.progKey;
-    const tempo = loop ? loop.tempo : mode === 'play' && state.settings.adaptive && pk.startsWith('lib:') ? state.tempo[pk] || 0.8 : null;
+    const tempo = loop ? loop.tempo : mode === 'play' && state.settings.adaptive && pk.startsWith('lib:') ? state.tempo[pk] || (base.song.midi ? 1 : .8) : null;
     const speed = tempo ?? (mode === 'play' ? state.settings.speed : 1);
     el.innerHTML = `
       <header class="hud">
@@ -1400,6 +1435,10 @@
     const dropdown = (id, label, opts) => `<label class="dropdown">
       <select id="${id}" aria-label="${label}">${options(opts)}</select>${icon('down', 12)}</label>`;
     const genresList = [['all', 'Todos os gêneros']];
+    if (getSongs().some(e => KH.MidiLibrary.has(e.id))) genresList.push(['midi', 'Com MIDI']);
+    if (getSongs().some(e => KH.MidiLibrary.study(e.id))) {
+      genresList.push(['reference', 'MIDI da música'], ['study', 'MIDI de estudo']);
+    }
     if (getSongs().some(e => e.melody)) genresList.push(['melody', 'Com melodia']);
     if (!favorites) genresList.push(['lessons', 'Das lições']);
     genresList.push(...genres.map(g => [g, KH.GENRES[g] || g]));
@@ -1430,6 +1469,7 @@
     }
     const row = (e, f) => {
       const played = playHistory.has(e.id);
+      const arrangement = KH.MidiLibrary.label(e.id) || (e.melody ? 'Com melodia' : 'Cifra');
       const stars = playHistory.get(e.id);
       const missing = f.missing.length;
       const badge = !missing ? 'Você já sabe' + (f.k ? ' em ' + KH.keyName(e, f.k) : '')
@@ -1438,7 +1478,7 @@
         <button class="lib-row" data-id="${e.id}">
           <span class="track-title">
             ${cover(e)}
-            <span><b>${esc(e.title)}</b><small>${esc(e.artist || 'Minha cifra')}${e.melody ? ' · Com melodia' : ''}</small></span>
+            <span><b>${esc(e.title)}</b><small>${esc(e.artist || 'Minha cifra')} · ${arrangement}</small></span>
           </span>
           <span class="track-genre">${KH.GENRES[e.genre] || esc(e.genre)}</span>
           <span class="fit ${!missing ? 'ok' : missing === 1 ? 'one' : ''}">${!missing ? icon('check', 14) : ''} ${badge}</span>
@@ -1491,7 +1531,10 @@
         $('#empty-action', body).onclick = () => show('songs');
         return;
       }
-      let list = all.filter(e => (filter.genre === 'all' || filter.genre === e.genre || (filter.genre === 'melody' && e.melody)) &&
+      let list = all.filter(e => (filter.genre === 'all' || filter.genre === e.genre || (filter.genre === 'melody' && e.melody) ||
+        (filter.genre === 'midi' && KH.MidiLibrary.has(e.id)) ||
+        (filter.genre === 'reference' && KH.MidiLibrary.has(e.id) && !KH.MidiLibrary.study(e.id)) ||
+        (filter.genre === 'study' && KH.MidiLibrary.study(e.id))) &&
         (!filter.level || (e.level || 2) === filter.level) &&
         (!q || searchable(e.title + ' ' + (e.artist || '')).includes(q)));
       const fits = new Map(list.map(e => [e.id, fit(e, known)]));
@@ -1584,6 +1627,38 @@
     }).join('');
   }
 
+  const durationLabel = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+  const midiPartPicker = (midi, entry, part) => {
+    const option = (v, label) => `<option value="${v}"${v === part ? ' selected' : ''}>${esc(label)}</option>`;
+    return `<label class="dropdown midi-part">
+      <select id="sg-part" aria-label="Parte para praticar">
+        <optgroup label="MIDI">
+          ${option('midi', midi.guide.label)}
+          ${midi.playable.length > 1 ? midi.playable.map(p => option(p.id, p.label)).join('') : ''}
+          ${midi.study || midi.canEstimate ? option('midi-chords', midi.study ? 'Acordes da cifra' : 'Acordes estimados') : ''}
+        </optgroup>
+        <optgroup label="Partitura de estudo">
+          ${option('chords', 'Cifra')}
+          ${entry.melody ? option('melody', 'Melodia da partitura') : ''}
+        </optgroup>
+      </select>${icon('down', 12)}
+    </label>`;
+  };
+  const midiLevels = chords => {
+    const hints = chords ? [
+      'Toque as tríades a cada mudança ou início de compasso.',
+      'Repita cada acorde a cada dois tempos.',
+      'Toque um acorde por tempo.',
+      'Acrescente o baixo com a mão esquerda a cada troca.',
+    ] : [
+      'Toque uma nota de cada vez. O arranjo completo acompanha você.',
+      'Toque até duas notas juntas, com menos simplificações.',
+      'Toque até três notas e acompanhe as passagens rápidas.',
+      'Toque até cinco notas de uma vez, adaptadas às 25 teclas.',
+    ];
+    return [null, ...hints.map((desc, i) => ({ name: KH.LEVELS[i + 1].name, desc }))];
+  };
+
   // SONG: choose part, level and key
   screens.song = (el, { id, source = 'songs', setup: initialSetup }) => {
     $('#view-title').textContent = titles[source];
@@ -1593,8 +1668,19 @@
     const known = knownIds();
     const f = fit(e, known);
     const easyK = KH.easyTranspose(e, 1);
-    const setup = initialSetup || KH.librarySetup(e, state.lastSetup[id], easyK, f, libraryFilters[source]?.onlyKnown);
+    const midi = KH.MidiLibrary.read(e);
+    const saved = state.lastSetup[id];
+    const onlyKnown = libraryFilters[source]?.onlyKnown;
+    const chartSetup = KH.librarySetup(e, saved, easyK, f, onlyKnown);
+    // Old versions remembered a chart choice before MIDI was available.
+    const setup = initialSetup || (midi && !onlyKnown
+      ? saved?.midiSource || KH.Midi.isPart(saved?.part) ? saved : { part: midi.study ? 'midi-chords' : 'midi', level: saved?.level || 1, tr: 0 }
+      : chartSetup);
     let { part, level, tr } = setup;
+    if (KH.Midi.isPart(part)) {
+      if (!midi) ({ part, level, tr } = chartSetup);
+      else if (part === 'midi-chords' ? !midi.study && !midi.canEstimate : !midi.playable.some(p => p.id === part)) part = 'midi';
+    }
     let stopAudio;
     const silence = () => {
       stopAudio?.();
@@ -1611,30 +1697,47 @@
       const it = item(libKey(id, part, level, part === 'melody' ? 0 : tr));
       const pk = it.progKey;
       const p = songProg(pk);
-      const tempo = state.settings.adaptive ? state.tempo[pk] || 0.8 : state.settings.speed;
-      const demo = KH.songDemo(it, it.song.meter * 4, state.settings.band !== false);
-      const targets = demo.score.filter(b => b.index != null);
+      const isMidi = !!it.song.midi;
+      const notes = part === 'melody' || (isMidi && !KH.Midi.isChords(part));
+      const tempo = state.settings.adaptive ? state.tempo[pk] || (isMidi ? 1 : .8) : state.settings.speed;
+      const demo = isMidi ? null : KH.songDemo(it, it.song.meter * 4, state.settings.band !== false);
+      const targets = isMidi ? it.song.events.slice(0, 10) : demo.score.filter(b => b.index != null);
+      const fileName = KH.MidiLibrary.source(id);
+      const fileError = KH.MidiLibrary.failure(id);
+      const custom = KH.MidiLibrary.custom(id);
+      const displayKey = isMidi ? (tr ? (tr > 0 ? '+' : '') + tr : '0') : KH.keyName(e, tr);
+      let duration = isMidi ? midi.total - midi.intro : 0;
+      const canSolo = isMidi && part.startsWith('midi-') && !KH.Midi.isChords(part);
+      const midiType = KH.MidiLibrary.label(id);
+      const format = isMidi ? midiType + ' · ' + durationLabel(Math.round(duration)) : notes ? 'Melodia de estudo' : 'Cifra de estudo';
+      if (isMidi) KH.Midi.prepare(it.song);
       const chips = it.chords.map(c => {
         const familiar = known.has(KH.triadId(c));
         return `<button class="cchip ${familiar ? '' : 'unk'}" data-c="${esc(c)}" title="Ouvir ${esc(c)}${familiar ? '' : ' · acorde novo'}">${esc(c)}<small>${esc(KH.chordName(c))}</small></button>`;
       }).join('');
       const keyBtn = (k, label) => `<button class="chip" aria-pressed="${tr === k}" data-k="${k}">${label} · ${KH.keyName(e, k)}</button>`;
-      const levels = part === 'melody' ? KH.MELODY_LEVELS : KH.LEVELS;
+      const levels = isMidi ? midiLevels(!notes) : part === 'melody' ? KH.MELODY_LEVELS : KH.LEVELS;
       const roles = [['chords','Acordes'], ['melody','Melodia']];
       const oldFocus = document.activeElement;
       const focusAttr = ['data-p', 'data-l', 'data-k', 'data-d'].find(a => oldFocus.hasAttribute(a));
       el.innerHTML = `
-        <div class="page song-page">
+        <div class="page song-page${isMidi ? ' midi-song' : ''}">
           <div class="sg-head">
             ${cover(e)}
             <div class="sg-info">
               <h2>${esc(e.title)}</h2>
               ${e.artist ? `<p class="artist">${esc(e.artist)}</p>` : ''}
-              <p class="sub">${[KH.GENRES[e.genre], e.year, it.song.bpm + ' bpm', it.song.meter + '/4', e.melody ? 'Com melodia' : 'Arranjo de acordes'].filter(Boolean).join(' · ')}</p>
+              <p class="sub">${[KH.GENRES[e.genre], e.year, it.song.bpm + ' bpm', it.song.meterName || it.song.meter + '/4', format].filter(Boolean).join(' · ')}</p>
               <div class="sg-demo">
-                <button class="btn small" id="sg-preview" aria-pressed="false">${icon('play', 14)} Ouvir trecho</button>
-                <div class="sequence" id="sg-score" role="list" aria-label="${part === 'melody' ? 'Notas' : 'Acordes'} na ordem do trecho">${sequence(targets, it.song.meter)}</div>
+                <button class="btn small" id="sg-preview" aria-pressed="false">${icon('play', 14)} ${isMidi ? 'Ouvir MIDI' : 'Ouvir trecho'}</button>
+                <div class="sequence" id="sg-score" role="list" aria-label="${notes ? 'Notas' : 'Acordes'} na ordem da música">${sequence(targets, it.song.meter)}</div>
               </div>
+              ${isMidi ? `<div class="midi-timeline">
+                <span id="sg-time">0:00</span>
+                <input id="sg-seek" type="range" aria-label="Posição da música" min="0" max="${duration}" step=".1" value="0">
+                <span id="sg-duration">${durationLabel(Math.round(duration))}</span>
+                ${canSolo ? `<button id="sg-solo" aria-pressed="false" title="Ouvir apenas a faixa selecionada na prévia">Só esta faixa</button>` : ''}
+              </div>` : ''}
             </div>
             ${heartButton(e)}
             ${e.user ? `<button class="btn small danger" id="sg-del">${icon('trash', 15)} Apagar</button>` : ''}
@@ -1643,7 +1746,7 @@
           <section class="song-settings">
             <div class="section-head">
               <h3>Nível</h3>
-              ${e.melody ? `<div class="seg" aria-label="Parte">${roles.map(([id, label]) =>
+              ${midi ? midiPartPicker(midi, e, part) : e.melody ? `<div class="seg" aria-label="Parte">${roles.map(([id, label]) =>
                 `<button aria-pressed="${part === id}" data-p="${id}">${label}</button>`).join('')}</div>` : ''}
             </div>
             <div class="levels">${[1,2,3,4].map(l => {
@@ -1654,27 +1757,33 @@
             }).join('')}</div>
             <p class="hint" aria-live="polite">${levels[level].desc}</p>
           </section>
-          ${part === 'chords' ? `<section>
-            <div class="section-head"><h3>Tom</h3></div>
+          ${part === 'chords' || isMidi ? `<section class="sg-key">
+            <div class="section-head"><h3>${isMidi ? 'Transposição' : 'Tom'}</h3></div>
             <div class="chips keys">
-              ${keyBtn(0, 'Original')}
-              ${easyK !== 0 ? keyBtn(easyK, 'Simplificado') : ''}
-              ${f.k !== 0 && f.k !== easyK ? keyBtn(f.k, 'Acordes conhecidos') : ''}
+              ${isMidi ? `<button class="chip" aria-pressed="${tr === 0}" data-k="0">Tom do MIDI</button>` : keyBtn(0, 'Original')}
+              ${!isMidi && easyK !== 0 ? keyBtn(easyK, 'Simplificado') : ''}
+              ${!isMidi && f.k !== 0 && f.k !== easyK ? keyBtn(f.k, 'Acordes conhecidos') : ''}
               <div class="stepper">
                 <button data-d="-1" aria-label="Descer meio tom" title="Descer meio tom">${icon('minus', 15)}</button>
-                <b aria-live="polite">${KH.keyName(e, tr)}</b>
+                <b aria-live="polite">${displayKey}</b>
                 <button data-d="1" aria-label="Subir meio tom" title="Subir meio tom">${icon('plus', 15)}</button>
               </div>
             </div>
           </section>` : ''}
           ${chips ? `<section>
             <div class="section-head">
-              <h3>Acordes <small>Clique para ouvir</small></h3>
+              <h3>${isMidi && !midi.study ? 'Acordes estimados' : 'Acordes'} <small>Clique para ouvir</small></h3>
               <button class="btn ghost small" id="sg-memory">${icon('cards', 16)} Memorizar</button>
               ${it.chords.some(c => !known.has(KH.triadId(c))) ? '<span class="new-key">Acorde novo</span>' : ''}
             </div>
             <div class="sg-chords">${chips}</div>
           </section>` : ''}
+          <div class="midi-file">
+            <span class="hint" title="${esc(fileError || (midi?.study ? 'Acompanhamento da cifra, sem a melodia original.' : fileName) || '')}">${esc(fileError || (midi?.study ? 'Acompanhamento da cifra, sem a melodia original.' : fileName ? midiType + ' · ' + fileName : e.melody ? 'Partitura de estudo' : 'Cifra sem melodia gravada'))}</span>
+            <input type="file" id="sg-file" accept=".mid,.midi,.kar,audio/midi" hidden>
+            <button class="btn ghost small" id="sg-link">${icon('plus', 14)} ${midi ? 'Trocar MIDI' : 'Vincular MIDI'}</button>
+            ${custom ? `<button class="btn ghost small danger" id="sg-unlink">Remover MIDI</button>` : ''}
+          </div>
           <div class="modes">
             <button class="mode" id="sg-wait">
               ${icon('metronome', 24)}
@@ -1694,7 +1803,115 @@
       bindHearts(el);
       const preview = $('#sg-preview', el);
       const line = $('#sg-score', el);
-      preview.onclick = () => {
+      const picker = $('#sg-part', el);
+      if (picker) picker.onchange = () => {
+        if (KH.Midi.isPart(picker.value) !== isMidi) tr = 0;
+        part = picker.value;
+        render();
+        $('#sg-part', el).focus({ preventScroll: true });
+      };
+      const link = $('#sg-link', el);
+      const unlink = $('#sg-unlink', el);
+      const fileInput = $('#sg-file', el);
+      link.onclick = () => { silence(); fileInput.click(); };
+      const changeFile = async file => {
+        silence();
+        link.disabled = true;
+        if (unlink) unlink.disabled = true;
+        try {
+          await KH.MidiLibrary.update(e, file);
+          resetLib();
+          delete state.lastSetup[id];
+          save();
+          if (link.isConnected) show('song', { id, source });
+          toast(file ? 'MIDI vinculado a ' + e.title : 'MIDI pessoal removido.', 2200);
+        } catch (error) {
+          toast(error.message);
+        } finally {
+          link.disabled = false;
+          if (unlink) unlink.disabled = false;
+          fileInput.value = '';
+        }
+      };
+      fileInput.onchange = () => { if (fileInput.files[0]) changeFile(fileInput.files[0]); };
+      if (unlink) unlink.onclick = () => {
+        if (confirm('Remover o MIDI pessoal desta música? O arquivo original no disco será mantido.')) changeFile(null);
+      };
+      if (isMidi) {
+        const slider = $('#sg-seek', el);
+        const elapsed = $('#sg-time', el);
+        const solo = $('#sg-solo', el);
+        let mix = it.song;
+        labelRange(slider);
+        let current = -2;
+        const signal = (t, clock) => {
+          slider.value = t;
+          labelRange(slider);
+          elapsed.textContent = durationLabel(t);
+          slider.setAttribute('aria-valuetext', elapsed.textContent);
+          const events = it.song.events;
+          const beat = clock.beat(t + mix.intro);
+          let l = 0, r = events.length;
+          while (l < r) {
+            const mid = (l + r) >> 1;
+            if (events[mid].t <= beat + 1e-6) l = mid + 1;
+            else r = mid;
+          }
+          if (current === l - 1) return;
+          current = l - 1;
+          const first = Math.max(0, current - 1);
+          line.innerHTML = sequence(events.slice(first, first + 10), it.song.meter);
+          line.children[current - first]?.setAttribute('aria-current', 'true');
+        };
+        const listen = from => {
+          silence();
+          preview.setAttribute('aria-pressed', 'true');
+          preview.innerHTML = icon('stop', 14) + ' Parar MIDI';
+          const stop = KH.Midi.listen(mix, { from: from + mix.intro,
+            frame: (seconds, clock) => signal(seconds - mix.intro, clock), done: silence });
+          stopAudio = () => {
+            stop();
+            preview.setAttribute('aria-pressed', 'false');
+            preview.innerHTML = icon('play', 14) + ' Ouvir MIDI';
+            current = -2;
+            line.innerHTML = sequence(targets, it.song.meter);
+            slider.value = 0;
+            labelRange(slider);
+            elapsed.textContent = '0:00';
+            slider.setAttribute('aria-valuetext', '0:00');
+          };
+        };
+        if (solo) solo.onclick = () => {
+          const playing = preview.getAttribute('aria-pressed') === 'true';
+          const position = slider.valueAsNumber + mix.intro;
+          const isolate = solo.getAttribute('aria-pressed') !== 'true';
+          silence();
+          mix = isolate ? KH.Midi.isolate(it.song) : it.song;
+          duration = mix.time.at(mix.length) - mix.intro;
+          solo.setAttribute('aria-pressed', String(isolate));
+          slider.max = duration;
+          $('#sg-duration', el).textContent = durationLabel(Math.round(duration));
+          const t = playing && position < mix.intro + duration ? Math.max(0, position - mix.intro) : 0;
+          current = -2;
+          signal(t, KH.songTimeline(mix));
+          if (playing) listen(t);
+        };
+        let resume = false;
+        slider.oninput = () => {
+          const position = slider.valueAsNumber;
+          if (preview.getAttribute('aria-pressed') === 'true') resume = true;
+          silence();
+          signal(position, KH.songTimeline(it.song));
+        };
+        slider.onchange = () => {
+          if (resume) listen(slider.valueAsNumber);
+          resume = false;
+        };
+        preview.onclick = () => {
+          if (preview.getAttribute('aria-pressed') === 'true') silence();
+          else listen(slider.valueAsNumber >= duration - .1 ? 0 : slider.valueAsNumber);
+        };
+      } else preview.onclick = () => {
         const playing = preview.getAttribute('aria-pressed') === 'true';
         silence();
         if (playing) return;
@@ -1730,7 +1947,7 @@
         tick();
       };
       const start = (mode) => {
-        state.lastSetup[id] = { part, level, tr, chosen: true };
+        state.lastSetup[id] = { part, level, tr, chosen: true, ...(midi ? { midiSource: true } : {}) };
         save();
         show('game', { key: it.key, mode, from: 'songs', source });
       };
@@ -1742,8 +1959,12 @@
         origin: { screen: 'song', arg: { id, source, setup: { part, level, tr } } },
       });
       const del = $('#sg-del', el);
-      if (del) del.onclick = () => {
+      if (del) del.onclick = async () => {
         if (!confirm('Apagar esta cifra?')) return;
+        if (custom) {
+          try { await KH.MidiLibrary.update(e, null); }
+          catch (error) { toast(error.message); return; }
+        }
         state.userSongs = state.userSongs.filter((x) => x.id !== id);
         state.favorites = state.favorites.filter(x => x !== id);
         KH.Practice.forgetSong(state,id);
@@ -2380,5 +2601,5 @@
   }
 
   KH.app = { show, state };
-  document.addEventListener('DOMContentLoaded', boot);
+  document.addEventListener('DOMContentLoaded', () => KH.MidiLibrary.ready.then(boot));
 })();

@@ -26,7 +26,8 @@ async function checkInterface() {
     check(!/\b(undefined|NaN)\b/.test(view.innerText), name + ' has a missing value');
   };
 
-  check($('#screen-home.active'), 'Missing home screen');
+  await KH.MidiLibrary.ready;
+  await until(() => $('#screen-home.active'), 'Missing home screen');
   check(new Set(state.daily.tasks.map(t => t.key)).size === state.daily.tasks.length, 'Duplicate daily exercise');
   $('.record .favorite').click();
   $('#nav-favorites').click();
@@ -239,6 +240,42 @@ async function checkInterface() {
     check($('#sg-wait') && $('#sg-play'), 'Missing practice controls for ' + id);
     songs++;
   }
+  // Import an in-memory performance through the actual file input. Two
+  // channels enter at different times and have different preview durations.
+  const id = 'no-one-alicia-keys';
+  const entry = KH.LIBRARY.find(e => e.id === id);
+  const track = [0, 192, 0, 0, 193, 34, 0, 144, 64, 94, 96, 128, 64, 0,
+    0, 145, 48, 82, 96, 129, 48, 0, 0, 144, 67, 90, 96, 128, 67, 0, 0, 255, 47, 0];
+  const bytes = Uint8Array.of(77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
+    77, 84, 114, 107, 0, 0, 0, track.length, ...track);
+  show('song', { id });
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([bytes], 'piano-e-baixo.mid'));
+  $('#sg-file').files = transfer.files;
+  $('#sg-file').dispatchEvent(new Event('change'));
+  await until(() => $('#sg-part')?.value === 'midi', 'Missing MIDI exercise');
+  check(KH.MidiLibrary.custom(id) && $('#sg-unlink'), 'Missing personal MIDI');
+  check($('#sg-seek').max === '1.5', 'Incorrect MIDI duration');
+  checkLayout('MIDI preview');
+  $('#sg-part').value = 'midi-0-1';
+  $('#sg-part').dispatchEvent(new Event('change'));
+  $('#sg-solo').click();
+  check($('#sg-seek').max === '0.5', 'The solo includes other tracks');
+  $('#sg-preview').click();
+  check($('#sg-preview').matches('[aria-pressed=true]'), 'Solo playback did not start');
+  $('#sg-preview').click();
+  $('#sg-part').value = 'midi-chords';
+  $('#sg-part').dispatchEvent(new Event('change'));
+  check(!$('#sg-solo') && $('#sg-score span'), 'Missing estimated chord practice');
+  $('#sg-play').click();
+  await frame();
+  const session = KH.currentGame;
+  check(session.lesson.song.midi && session.backing.length === 3, 'The game substituted a chart');
+  checkLayout('MIDI game');
+  $('#g-back').click();
+  await KH.MidiLibrary.update(entry, null);
+  show('song', { id });
+  check(!$('#sg-part') && !$('#sg-seek'), 'Removed file is still active');
   show('home');
   check(KH.Input.listeners.size === 1, 'An input listener survived navigation');
   return `${innerWidth}×${innerHeight} · ${slides} lesson steps · ${songs} song pages`;
@@ -246,6 +283,8 @@ async function checkInterface() {
 
 async function run() {
   await app.whenReady();
+  // The isolated test process does not read a real profile's MIDI directory.
+  require('electron').ipcMain.on('midi:catalog', event => { event.returnValue = {}; });
   app.dock?.hide();
   const window = new BrowserWindow({
     show: false, width: 900, height: 620, useContentSize: true,

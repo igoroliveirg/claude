@@ -6,6 +6,7 @@
     ctx: null,
     master: null,
     voices: new Map(),
+    roomSends: new WeakMap(),
     volume: 0.7,
     enabled: true,
 
@@ -61,8 +62,21 @@
       return this.piano && this.piano.size >= 15;
     },
 
+    at(when) {
+      return when == null ? this.ctx.currentTime : Math.max(this.ctx.currentTime, when);
+    },
+
+    routeRoom(gain, dest) {
+      gain.connect(dest);
+      if (dest === this.master) gain.connect(this.verbIn);
+      else {
+        const send = this.roomSends.get(dest);
+        if (send) gain.connect(send);
+      }
+    },
+
     // One piano note (sample nearest in pitch, re-pitched). Returns a voice.
-    pianoNote(m, vel, dest = this.master) {
+    pianoNote(m, vel, dest = this.master, when) {
       const ctx = this.ctx;
       let best = null;
       for (const k of this.piano.keys()) if (best == null || Math.abs(k - m) < Math.abs(best - m)) best = k;
@@ -70,15 +84,14 @@
       src.buffer = this.piano.get(best);
       src.playbackRate.value = Math.pow(2, (m - best) / 12);
       const g = ctx.createGain();
-      const t = ctx.currentTime;
+      const t = this.at(when);
       const v = Math.pow(vel / 127, 1.4);
       g.gain.setValueAtTime(0.9 * (0.15 + 0.85 * v), t);
       const tone = ctx.createBiquadFilter();
       tone.type = 'lowpass';
       tone.frequency.value = 1800 + 9000 * v;
       src.connect(tone).connect(g);
-      g.connect(dest);
-      if (dest === this.master) g.connect(this.verbIn);
+      this.routeRoom(g, dest);
       src.start(t);
       return { g, oscs: [src], piano: true };
     },
@@ -156,32 +169,45 @@
       });
     },
 
-    click(accent) {
+    click(accent, when, output = null) {
       this.init();
       if (!this.ctx) return;
-      const t = this.ctx.currentTime;
+      const t = this.at(when);
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       o.type = 'square';
       o.frequency.value = accent ? 1760 : 1180;
       g.gain.setValueAtTime(accent ? 0.06 : 0.035, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-      o.connect(g).connect(this.master);
+      o.connect(g).connect(output || this.master);
       o.start(t);
       o.stop(t + 0.06);
     },
 
     // A transport owns a gain node, so leaving a song/preview can fade just
     // its voices without releasing the live keyboard or the next song.
-    bus() {
+    bus(midiGain = 1) {
       this.init();
       if (!this.ctx) return null;
       const output = this.ctx.createGain();
       output.connect(this.master);
+      // Playback and the count-in have independent levels. The master volume
+      // and the immediate stop still control the whole transport.
+      const mix = this.ctx.createGain();
+      mix.gain.value = midiGain;
+      mix.connect(output);
+      if (this.verb?.buffer) {
+        const send = this.ctx.createGain();
+        send.gain.value = 0.14;
+        const room = this.ctx.createConvolver();
+        room.buffer = this.verb.buffer;
+        send.connect(room).connect(output);
+        this.roomSends.set(output, send);
+      }
       return {
-        output,
+        output, mix,
         stop: () => {
-          output.gain.setTargetAtTime(0,this.ctx.currentTime,.008);
+          output.gain.setTargetAtTime(0,this.ctx.currentTime,.012);
           setTimeout(() => output.disconnect(),80);
         },
       };
@@ -190,19 +216,19 @@
     // Backing-band voices for songs. Independent one-shot voices, so they never
     // cut off the notes the player is holding.
     // kind: 'lead' (the melody the app sings), 'pad' (soft chords), 'bass'
-    tone(m, dur = 0.5, kind = 'lead', vel = 90, output = null) {
+    tone(m, dur = 0.5, kind = 'lead', vel = 90, output = null, when) {
       this.init();
       if (!this.ctx || !this.enabled) return;
       const ctx = this.ctx;
       const dest = output || this.master;
-      if ((kind === 'pad' || kind === 'keys') && this.pianoReady()) {
-        const v = this.pianoNote(m, kind === 'pad' ? 52 : vel, dest);
-        const end = ctx.currentTime + Math.max(0.1, dur);
+      const t = this.at(when);
+      if ((kind === 'pad' || kind === 'keys' || kind === 'lead') && this.pianoReady()) {
+        const v = this.pianoNote(m, kind === 'pad' ? 52 : vel, dest, t);
+        const end = t + Math.max(0.1, dur);
         v.g.gain.setTargetAtTime(0.0001, end, 0.15);
         v.oscs[0].stop(end + 1);
         return;
       }
-      const t = ctx.currentTime;
       const f = this.freq(m);
       const g = ctx.createGain();
       const lp = ctx.createBiquadFilter();
@@ -222,7 +248,7 @@
       let rel;
       if (kind === 'bass') {
         add('triangle', 1, 1);
-        add('sine', 0.5, 0.6);
+        add('sine', 2, 0.12);
         lp.frequency.value = 700;
         peak = 0.32;
         rel = 0.12;
@@ -241,7 +267,8 @@
         g.gain.linearRampToValueAtTime(peak,t+(picked ? .004 : .012));
         g.gain.exponentialRampToValueAtTime(peak*(picked ? .18 : .52),end);
         g.gain.exponentialRampToValueAtTime(.0001,end+(picked ? .09 : .18));
-        lp.connect(g).connect(dest);
+        lp.connect(g);
+        this.routeRoom(g, dest);
         for (const o of oscs) { o.start(t); o.stop(end+.22); }
         return;
       } else if (kind === 'pad') {
@@ -252,22 +279,16 @@
         peak = 0.06;
         rel = 0.4;
       } else {
-        // lead: a soft, flute-like voice with a little vibrato
+        // Gentle synth fallback until the piano samples finish decoding.
         add('sine', 1, 1);
         add('triangle', 2, 0.18);
         lp.frequency.value = 3200;
         peak = 0.13;
         rel = 0.12;
-        const lfo = ctx.createOscillator();
-        const lg = ctx.createGain();
-        lfo.frequency.value = 5.2;
-        lg.gain.value = f * 0.006;
-        lfo.connect(lg);
-        oscs.forEach((o) => lg.connect(o.frequency));
-        oscs.push(lfo);
       }
       peak *= 0.4 + (0.6 * vel) / 127;
-      lp.connect(g).connect(dest);
+      lp.connect(g);
+      this.routeRoom(g, dest);
       const end = t + Math.max(0.08, dur);
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(peak, t + (kind === 'pad' ? 0.06 : 0.012));
@@ -280,11 +301,11 @@
     },
 
     // Tiny drum kit: 'kick', 'snare', 'hat'.
-    drum(kind, vel = 1, output = null) {
+    drum(kind, vel = 1, output = null, when) {
       this.init();
       if (!this.ctx || !this.enabled) return;
       const ctx = this.ctx;
-      const t = ctx.currentTime;
+      const t = this.at(when);
       if (kind === 'kick') {
         const o = ctx.createOscillator();
         const g = ctx.createGain();

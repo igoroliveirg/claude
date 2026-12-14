@@ -85,13 +85,18 @@ KH.addSongs([
       F: 'A | B | E C#m | A B | E | C#m E | C#m E | C#m E | C#m | E',
     },
     form: 'I A B A C F' },
-  { id: 'a-flor-e-o-beija-flor', title: 'A Flor e o Beija-Flor', artist: 'Henrique & Juliano', year: 2016, genre: 'sertanejo', style: 'ballad', bpm: 80, meter: 4, key: 'C', level: 1,
+  // Guarânia. The drum chart puts the full rhythm section at bar 57.
+  // https://baterapartituras.com.br/wp-content/uploads/2016/06/Henrique-e-Juliano-Flor-E-O-Beija-Flor.pdf
+  { id: 'a-flor-e-o-beija-flor', title: 'A Flor e o Beija-Flor', artist: 'Henrique & Juliano', year: 2016, genre: 'sertanejo', style: 'ballad', bpm: 102, meter: 3, key: 'C', level: 1,
     sections: {
-      I: 'C9 | G | Dm | F',
-      V: 'C9 | G | Am | G | C9 | G | Am | Dm | Am | F G | Dm | F | Dm | G',
-      R: 'C9 | G | Dm | F | C9 | G | Dm | F | G | C9',
+      I: 'Cadd9 | % | G | % | Dm | % | F | %',
+      V: 'Cadd9 | % | G | % | Am | % | Cadd9 | % | G | % | Am | %',
+      P: 'Dm | % | Am | % | F | G | Dm | % | F | Dm | G | %',
+      R: 'Cadd9 | % | G | % | Dm | % | F | % | Cadd9 | % | G | % | Dm | % | F | % | G',
+      L: 'Cadd9 | % | G | % | Dm | % | F',
+      F: 'Cadd9 | % | G | % | Dm | % | F | % | Dm | % | G | % | Cadd9 | %',
     },
-    form: 'I V R*2 I V R*2' },
+    form: 'I V P R L V P R F' },
   { id: 'infiel', title: 'Infiel', artist: 'Marília Mendonça', year: 2016, genre: 'sertanejo', style: 'ballad', bpm: 76, meter: 4, key: 'G', level: 1,
     sections: {
       I: 'Am | Em | D | A',

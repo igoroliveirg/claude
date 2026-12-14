@@ -1,13 +1,15 @@
 {
   "name": "keys-hero",
   "productName": "Keys Hero",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Lições de teclado, treino de acordes e prática com MIDI no Mac",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node --test tools/check-recall.js tools/check-practice.js tools/check-library.js && electron tools/check-interface.js",
+    "test": "node --test tools/check-recall.js tools/check-practice.js tools/check-library.js tools/check-midi-reader.js tools/check-midi-score.js tools/check-gm.js tools/check-midi-files.js && electron tools/check-interface.js",
+    "midi:install": "python3 tools/install-midi.py",
+    "midi:check": "node tools/check-midi-pack.js",
     "build:mac": "npm run build:hands && npm run build:library && electron-packager . \"Keys Hero\" --platform=darwin --arch=arm64,x64 --icon=build/icon.icns --app-bundle-id=com.keyshero.app --out=dist --overwrite --ignore=^/dist --ignore=^/build --ignore=^/node_modules --ignore=^/README.md --ignore=^/src --ignore=^/docs --ignore=^/fonts --ignore=^/models/.*glb$ --ignore=^/samples/piano --ignore=^/tools --ignore=^/js/library/ --ignore=^/.gitignore --ignore=\\.command$",
     "build:hands": "esbuild src/hands3d.js --bundle --format=iife --minify --loader:.glb=binary --outfile=js/hands3d.js --legal-comments=none",
     "build:library": "node tools/bundle-library.js && node tools/validate-library.js"

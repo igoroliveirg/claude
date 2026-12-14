@@ -598,6 +598,18 @@ dialog > div:not(.section-head) {
   background: var(--track); top: calc(50% - 7px); left: -6px;
 }
 .sequence [aria-current=true] { background: var(--active); color: var(--accent); }
+.midi-timeline {
+  display: flex; gap: 10px; align-items: center; margin-top: 7px; max-width: 540px;
+  color: var(--secondary); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.midi-timeline input { flex: 1; min-width: 0; margin: 0; height: 16px; accent-color: var(--accent); }
+#sg-solo { padding: 4px 9px; border-radius: 9px; white-space: nowrap; color: var(--accent); background: var(--panel); }
+#sg-solo[aria-pressed=true] { background: var(--button); color: white; }
+.midi-part { margin-left: auto; max-width: calc(100% - 80px); }
+.midi-part select { max-width: 100%; color: var(--accent); font-weight: 550; text-overflow: ellipsis; }
+.midi-file { display: flex; gap: 6px; align-items: center; padding-top: 6px; border-top: 1px solid var(--divider); }
+.midi-file .hint { margin: 0 auto 0 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.midi-file button { flex: none; }
 .sg-head .favorite { background: var(--panel); width: 38px; height: 38px; }
 .song-page > section { padding-block: 16px 20px; border-top: 1px solid var(--divider); }
 .song-page h3 { font-size: 18px; }
@@ -653,6 +665,12 @@ dialog > div:not(.section-head) {
   .mode kbd { display: none; }
   .lvl { gap: 6px; font-size: 13px; }
   .lvl em { display: none; }
+}
+@media (max-height: 825px) {
+  .midi-song > section { padding-block: 10px 12px; }
+  .midi-song .sg-head { margin-bottom: 14px; }
+  .midi-song .section-head { margin-bottom: 6px; }
+  .midi-song .modes:not(:empty) { margin-top: 4px; }
 }
 @media (max-height: 735px) {
   .sg-head .cover { width: 86px; }
